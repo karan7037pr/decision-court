@@ -5,13 +5,17 @@ Run from packages/court:
     uv run python scratch/real_trial.py "Should I learn Rust or Go first?" "I know Python" "I want backend jobs"
 
 First argument = the motion; the rest = your answers to intake questions.
+Set RECORD=path.json to also save the trial for the web app to replay.
 """
 
 import asyncio
+import json
+import os
 import sys
 import textwrap
 import time
 import uuid
+from pathlib import Path
 
 from langgraph.checkpoint.memory import InMemorySaver
 
@@ -62,9 +66,15 @@ async def main() -> None:
     gateway = LLMGateway.from_env()
     graph = build_graph(LLMAgents(gateway), checkpointer=InMemorySaver(serde=make_serde()))
 
+    events: list[dict] = []
+
+    async def show_and_keep(event: dict) -> None:
+        events.append(event)
+        await show(event)
+
     print(f"MOTION: {motion}")
     started = time.perf_counter()
-    final = await run_trial(graph, f"trial-{uuid.uuid4().hex[:8]}", motion, answers, show)
+    final = await run_trial(graph, f"trial-{uuid.uuid4().hex[:8]}", motion, answers, show_and_keep)
 
     print("\n━━━ CASE FILE ━━━")
     for i, f in enumerate(final["case_facts"], 1):
@@ -72,6 +82,11 @@ async def main() -> None:
     print("\n━━━ JURORS ━━━")
     for j in final["jurors"]:
         print(f"  {j['id']} {j['name']}: {j['persona']}")
+
+    if path := os.environ.get("RECORD"):
+        trial = {"motion": motion, "case_facts": final["case_facts"], "events": events}
+        Path(path).write_text(json.dumps(trial, ensure_ascii=False, indent=2) + "\n")
+        print(f"\nSaved recording to {path}")
 
     t = gateway.total()
     print(f"\n━━━ STATS ━━━\n  {time.perf_counter() - started:.0f}s, {t.calls} calls, "
