@@ -1,22 +1,36 @@
 "use client";
 
+import Link from "next/link";
 import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import type { TrialRecording } from "@/lib/trial/events";
-import { SPEEDS, TrialPlayer } from "@/lib/trial/player";
-import { Button } from "./Button";
-import { Captions } from "./Captions";
+import type { TrialEvent } from "@/lib/trial/events";
+import { SPEEDS, type TrialPlayer } from "@/lib/trial/player";
+import { Button, buttonClass } from "./Button";
+import { Captions, Waiting } from "./Captions";
 import { JuryMood } from "./JuryMood";
 import { Logo } from "./Logo";
-import { useStage } from "./useStage";
+import type { Problem } from "./useLiveTrial";
+import { type StageStatus, useStage } from "./useStage";
 
-/** The live courtroom. `record` is the written version, shown under it when asked for. */
-export function Courtroom({ recording, record }: { recording: TrialRecording; record: ReactNode }) {
-  const [player] = useState(() => {
-    const trial = new TrialPlayer(recording.motion);
-    trial.push(...recording.events);
-    return trial;
-  });
-  const { beat, playing, speed, spokenWords, decided } = useSyncExternalStore(
+export interface WelcomeActions {
+  status: StageStatus;
+  begin: () => void;
+  read: () => void;
+}
+
+interface CourtroomProps {
+  player: TrialPlayer;
+  /** The events so far. A live trial adds more over time. */
+  events: TrialEvent[];
+  /** The written version, shown under the courtroom when asked for. */
+  record: ReactNode;
+  /** A card shown before the trial. Without one, the trial starts as soon as the courtroom is ready. */
+  welcome?: (actions: WelcomeActions) => ReactNode;
+  /** What went wrong with a live trial. Shown once everything before it has played. */
+  problem?: Problem | null;
+}
+
+export function Courtroom({ player, events, record, welcome, problem }: CourtroomProps) {
+  const { beat, playing, speed, spokenWords, decided, hasNext, hasVerdict, waitingFor } = useSyncExternalStore(
     player.subscribe, player.getSnapshot, player.getSnapshot);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -24,28 +38,35 @@ export function Courtroom({ recording, record }: { recording: TrialRecording; re
   const recordRef = useRef<HTMLDivElement>(null);
   const status = useStage(player, canvasRef, flashRef);
 
-  const [started, setStarted] = useState(false);
-  const [showRecord, setShowRecord] = useState(false);
+  const [begun, setBegun] = useState(false);
+  const started = begun || !welcome;
+  // Counts the clicks, so asking again scrolls to the record again. 0 = hidden.
+  const [recordRequests, setRecordRequests] = useState(0);
+  const showRecord = recordRequests > 0;
   useEffect(() => {
-    if (showRecord) recordRef.current?.scrollIntoView({ block: "start" });
-  }, [showRecord]);
+    if (recordRequests > 0) recordRef.current?.scrollIntoView({ block: "start" });
+  }, [recordRequests]);
+
+  const startsItself = !welcome && status !== "loading";
+  useEffect(() => {
+    if (startsItself) player.play();
+  }, [startsItself, player]);
 
   const begin = () => {
-    setStarted(true);
+    setBegun(true);
     player.restart();
   };
   const watchAgain = () => {
-    setShowRecord(false);
+    setRecordRequests(0);
     player.restart();
   };
   const readRecord = () => {
     if (beat.kind !== "gavel") player.pause();
-    if (showRecord) recordRef.current?.scrollIntoView({ block: "start" });
-    setShowRecord(true);
+    setRecordRequests((count) => count + 1);
   };
 
-  const jurors = recording.events.find((event) => event.type === "jury")?.jurors ?? [];
-  const outcome = recording.events.find((event) => event.type === "verdict");
+  const jurors = events.find((event) => event.type === "jury")?.jurors ?? [];
+  const outcome = events.find((event) => event.type === "verdict");
   const inGavelScene = beat.kind === "gavel";
   const juryIsShown = beat.shot === "jury";
 
@@ -67,43 +88,33 @@ export function Courtroom({ recording, record }: { recording: TrialRecording; re
           )}
         </div>
 
-        {!started && (
-          <div className="absolute inset-x-4 bottom-4 mx-auto max-w-2xl rounded-xl bg-walnut p-6 sm:inset-x-6 sm:bottom-8 sm:p-8 lg:mx-0 lg:max-w-md">
-            <h1 className="font-serif text-3xl text-balance sm:text-5xl lg:text-4xl">Put your decision on trial</h1>
-            <p className="mt-3 text-parchment text-pretty">
-              Two AI lawyers argue for and against it, three jurors vote, and a judge explains the verdict.
-            </p>
-            <p className="mt-5 text-sm text-brass">Recorded trial, about {player.minutes} minutes</p>
-            <p className="text-lg">{recording.motion}</p>
-            <div className="mt-5 flex flex-wrap gap-3">
-              <Button look="primary" onClick={begin} disabled={status === "loading"} className="disabled:cursor-wait disabled:opacity-60">
-                {status === "loading" ? "Setting up the courtroom" : "Watch the trial"}
-              </Button>
-              <Button onClick={readRecord}>Read it instead</Button>
-            </div>
-            {status === "failed" && (
-              <p role="status" className="mt-4 text-sm text-parchment">
-                The 3D courtroom can’t run in this browser. You can still watch with captions, or read the trial.
-              </p>
-            )}
-          </div>
-        )}
+        {!started && welcome?.({ status, begin, read: readRecord })}
 
         {started && !inGavelScene && (
           <div className="absolute inset-x-4 bottom-4 mx-auto max-w-4xl rounded-xl bg-walnut px-5 py-4 sm:inset-x-6 sm:bottom-6 sm:px-7 sm:py-5">
-            <Captions beat={beat} spokenWords={spokenWords} />
+            {waitingFor && problem?.final ? (
+              <div role="alert" className="min-h-28 sm:min-h-24">
+                <p className="text-sm text-brass">The trial has stopped</p>
+                <p className="mt-1 text-lg leading-relaxed">{problem.message}</p>
+                <Link href="/new" className={`mt-3 ${buttonClass("primary")}`}>File a decision</Link>
+              </div>
+            ) : waitingFor ? (
+              <Waiting waitingFor={problem?.message ?? waitingFor} />
+            ) : (
+              <Captions beat={beat} spokenWords={spokenWords} />
+            )}
             <div className="mt-3 flex flex-wrap gap-2">
               <Button look="primary" onClick={() => (playing ? player.pause() : player.play())} className="min-w-20">
                 {playing ? "Pause" : "Play"}
               </Button>
-              <Button onClick={() => player.next()}>Next</Button>
+              <Button onClick={() => player.next()} disabled={!hasNext}>Next</Button>
               <Button
                 aria-label={`Speed ${speed}x. Change speed`}
                 onClick={() => player.setSpeed(SPEEDS[(SPEEDS.findIndex((s) => s === speed) + 1) % SPEEDS.length])}
               >
                 {speed}x
               </Button>
-              <Button onClick={() => player.skipToVerdict()}>Skip to verdict</Button>
+              <Button onClick={() => player.skipToVerdict()} disabled={!hasVerdict}>Skip to verdict</Button>
               <Button onClick={readRecord} className="max-sm:hidden">Read as text</Button>
             </div>
           </div>
@@ -120,6 +131,7 @@ export function Courtroom({ recording, record }: { recording: TrialRecording; re
             <div className="slam mt-8 flex flex-wrap justify-center gap-3 [animation-delay:1.2s]">
               <Button look="primary" onClick={readRecord}>Read the judgment</Button>
               <Button onClick={watchAgain}>Watch again</Button>
+              <Link href="/new" className={buttonClass()}>File a decision</Link>
             </div>
           </div>
         )}

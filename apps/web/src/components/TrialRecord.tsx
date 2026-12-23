@@ -8,10 +8,11 @@ const ROLE_NAMES: Record<Role, string> = {
 
 /** The whole trial as text: the verdict, the votes, the jury room and every speech. */
 export function TrialRecord({ recording }: { recording: TrialRecording }) {
-  const { motion, case_facts, events } = recording;
+  const { motion, events } = recording;
   const all = <T extends TrialEvent["type"]>(type: T) => events.filter((e): e is EventOf<T> => e.type === type);
   const jurors: Juror[] = all("jury").at(-1)?.jurors ?? [];
   const nameOf = (id: string) => jurors.find((juror) => juror.id === id)?.name ?? id;
+  const facts = all("case_facts").at(-1)?.facts ?? [];
   const outcome = all("verdict").at(-1);
 
   return (
@@ -30,11 +31,13 @@ export function TrialRecord({ recording }: { recording: TrialRecording }) {
         </Section>
       )}
 
-      <Section title="Case facts">
-        <ol className="list-decimal space-y-1.5 pl-6 marker:text-brass">
-          {case_facts.map((fact) => <li key={fact}>{fact}</li>)}
-        </ol>
-      </Section>
+      {facts.length > 0 && (
+        <Section title="Case facts">
+          <ol className="list-decimal space-y-1.5 pl-6 marker:text-brass">
+            {facts.map((fact) => <li key={fact}>{fact}</li>)}
+          </ol>
+        </Section>
+      )}
 
       {outcome && (
         <Section title="How the jury voted">
@@ -56,7 +59,7 @@ export function TrialRecord({ recording }: { recording: TrialRecording }) {
         </Section>
       )}
 
-      <Section title="Full transcript">
+      <Section title={outcome ? "Full transcript" : "Transcript so far"}>
         <Speeches turns={all("turn").map((turn) => ({ ...turn, name: ROLE_NAMES[turn.speaker] }))} />
       </Section>
     </div>

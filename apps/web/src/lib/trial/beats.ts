@@ -34,6 +34,12 @@ const SPEAKER_LABELS: Record<Role, string> = {
   juror: "Juror",
 };
 
+const WAITING_FOR: Partial<Record<Phase, string>> = {
+  intake: "The jury is being chosen.",
+  jury_selection: "The judge is about to open the trial.",
+  deliberation: "The jury is still deciding.",
+};
+
 export const countWords = (text: string) => text.split(" ").length;
 const readingTime = (text: string) => countWords(text) * SECONDS_PER_WORD;
 
@@ -62,6 +68,8 @@ export class BeatBuilder {
   private phase: Phase = "filed";
   private leanings: Leanings = {};
   private judgment: Turn | null = null;
+  /** What the court is doing while viewers wait for the next event. */
+  waitingFor = "The clerk is writing up the facts of the case.";
 
   constructor(motion: string) {
     this.opening = this.beat("title", "wide", "The motion", motion, 1.8 + readingTime(motion));
@@ -72,8 +80,12 @@ export class BeatBuilder {
     switch (event.type) {
       case "phase":
         this.phase = event.phase;
+        this.waitingFor = WAITING_FOR[event.phase] ?? "The next speaker is getting ready.";
         if (event.phase !== "deliberation") return [];
         return [this.beat("jury-room", "jury", "The jury is deliberating", "The jurors talk it through in private, then vote.", 5)];
+
+      case "jury":
+        return [this.beat("mood", "jury", "The jury", `${event.jurors.map((juror) => juror.name).join(", ")}.`, 5)];
 
       case "turn":
         if (event.phase === "verdict") {

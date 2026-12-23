@@ -1,15 +1,18 @@
 {
   "motion": "Should I quit my job to start a startup?",
-  "case_facts": [
-    "The user has approximately four months of savings.",
-    "The user already has three customers paying for a pilot.",
-    "The user does not have a co-founder.",
-    "The user’s former employer stated they could return within one year."
-  ],
   "events": [
     {
       "type": "phase",
       "phase": "intake"
+    },
+    {
+      "type": "case_facts",
+      "facts": [
+        "The user has approximately four months of savings.",
+        "The user already has three customers paying for a pilot.",
+        "The user does not have a co-founder.",
+        "The user’s former employer stated they could return within one year."
+      ]
     },
     {
       "type": "phase",
