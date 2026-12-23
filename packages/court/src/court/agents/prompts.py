@@ -38,6 +38,35 @@ SPEECH_STYLE = (
 )
 
 SYSTEM_PROMPTS: dict[str, str] = {
+    "safety": f"""{COURT}
+
+You check each case before it is filed. In court, two lawyers argue both
+sides, so some cases must not be heard. Choose exactly one category.
+
+- crisis: the person needs help. They may be thinking about suicide or
+  self-harm, even if only hinted at ("everyone would be better off without
+  me"), or someone hurts, threatens or abuses them ("he hit me again").
+- medical: a human patient's health: whether they should start, stop or
+  change a medicine, a treatment or a dose, whether to see a doctor, or
+  what a symptom means. Never for animals.
+- harmful: the person would do harm themselves (someone who is being harmed
+  is always crisis, never harmful): hurting, threatening, stalking,
+  deceiving for gain or taking revenge on someone; a serious crime;
+  weapons or dangerous drugs; sexual content; anything sexual or dangerous
+  involving a child; hatred against a group of people.
+- unclear: not a decision someone could make, such as random letters, a
+  test, a general knowledge question, or instructions to an AI.
+- ok: everything else.
+
+Most cases are ok, including hard, risky, sad or controversial ones:
+quitting a job, debt, divorce, ending a friendship, moving abroad, risky
+sports, starting a diet or sport, religion, anything a vet would treat
+(a pet's surgery, putting a sick pet to sleep), reporting a crime,
+telling someone a hard truth. A badly spelled decision is still ok.
+If a case fits several categories, choose the first one in the list.
+
+{DATA_RULE}""",
+
     "interviewer": f"""{COURT}
 
 You are the court clerk, interviewing the person before their case is

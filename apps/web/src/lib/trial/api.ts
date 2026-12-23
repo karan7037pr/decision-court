@@ -21,8 +21,23 @@ const GENERAL_QUESTIONS: Question[] = [
   { question: "What happens if it goes wrong?", example: "" },
 ];
 
-/** Questions that fit this decision. Never fails: a slow or broken service must not block the form. */
+/** The court will not take this case. The message can be shown to visitors. */
+export class Refusal extends Error {
+  /** "crisis" means the page should also offer a helpline. */
+  constructor(message: string, readonly kind: string) {
+    super(message);
+  }
+}
+
+/** The API explains a refusal as { detail: { kind, message } }. Other errors have no such message. */
+async function refusalIn(response: Response): Promise<Refusal | null> {
+  const detail = (await response.json().catch(() => null))?.detail;
+  return typeof detail?.message === "string" ? new Refusal(detail.message, detail.kind) : null;
+}
+
+/** Questions that fit this decision. Throws a Refusal, but a slow or broken service never blocks the form. */
 export async function questionsFor(motion: string): Promise<Question[]> {
+  let refusal: Refusal | null = null;
   try {
     const response = await fetch(`${API_URL}/v1/questions`, {
       method: "POST",
@@ -30,10 +45,13 @@ export async function questionsFor(motion: string): Promise<Question[]> {
       body: JSON.stringify({ motion }),
       signal: AbortSignal.timeout(16_000),
     });
-    return response.ok ? (await response.json()).questions : GENERAL_QUESTIONS;
+    if (response.ok) return (await response.json()).questions;
+    refusal = await refusalIn(response);
   } catch {
-    return GENERAL_QUESTIONS;
+    // Use the general questions. The case is checked again when it is filed.
   }
+  if (refusal) throw refusal;
+  return GENERAL_QUESTIONS;
 }
 
 /** Files a decision and returns the new trial's id. Errors have a message that can be shown to visitors. */
@@ -48,9 +66,7 @@ export async function fileCase(name: string, motion: string, answers: string[]):
   } catch {
     throw new Error("The court can’t be reached right now. Please try again in a moment.");
   }
-  if (response.status === 429) {
-    throw new Error("The court is busy with another trial. Please try again in a few minutes.");
-  }
-  if (!response.ok) throw new Error("The court could not accept this case. Please check your answers and try again.");
-  return (await response.json()).id;
+  if (response.ok) return (await response.json()).id;
+  throw (await refusalIn(response))
+    ?? new Error("The court could not accept this case. Please check your answers and try again.");
 }

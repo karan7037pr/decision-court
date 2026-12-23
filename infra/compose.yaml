@@ -8,6 +8,9 @@ services:
       context: ..
       dockerfile: apps/api/Dockerfile
     env_file: .env
+    environment:
+      # Caddy passes on each visitor's address. Safe here: only Caddy can reach the API.
+      FORWARDED_ALLOW_IPS: "*"
     volumes:
       - verdicts:/app/data
     restart: unless-stopped

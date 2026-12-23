@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useRef, useState } from "react";
-import { fileCase, type Question, questionsFor } from "@/lib/trial/api";
+import { fileCase, type Question, questionsFor, Refusal } from "@/lib/trial/api";
 import { Button } from "./Button";
 
 const fieldStyle =
@@ -40,10 +40,16 @@ function DecisionStep({ motion, onChange, onDone }: {
   onDone: () => Promise<void>;
 }) {
   const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<Error | null>(null);
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setBusy(true);
-    await onDone();
+    setProblem(null);
+    try {
+      await onDone();
+    } catch (error) {
+      setProblem(error as Error);
+    }
     setBusy(false);
   };
 
@@ -67,10 +73,29 @@ function DecisionStep({ motion, onChange, onDone }: {
           className={`${fieldStyle} text-lg`}
         />
       </label>
+      {problem && <Problem error={problem} />}
       <Button type="submit" look="primary" disabled={busy} className="w-full text-base sm:w-auto sm:px-8">
         {busy ? "The clerk is preparing your questions" : "Continue"}
       </Button>
     </form>
+  );
+}
+
+function Problem({ error }: { error: Error }) {
+  return (
+    <div role="alert" className="rounded-md bg-walnut px-4 py-3 text-pretty text-linen">
+      <p>{error.message}</p>
+      {error instanceof Refusal && error.kind === "crisis" && (
+        <a
+          href="https://findahelpline.com"
+          target="_blank"
+          rel="noreferrer"
+          className="mt-1 inline-flex min-h-11 items-center font-semibold text-brass underline underline-offset-4"
+        >
+          Find a free helpline in your country
+        </a>
+      )}
+    </div>
   );
 }
 
@@ -82,7 +107,7 @@ function QuestionStep({ motion, questions, shown, onBack }: {
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<Error | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   // Tells screen reader and keyboard users that the form has moved on.
   useEffect(() => {
@@ -98,7 +123,7 @@ function QuestionStep({ motion, questions, shown, onBack }: {
       return answer ? [`${question} ${answer}`] : [];
     });
     if (answers.length === 0) {
-      setProblem("Please answer at least one question, so the lawyers have something to argue from.");
+      setProblem(new Error("Please answer at least one question, so the lawyers have something to argue from."));
       return;
     }
 
@@ -107,7 +132,7 @@ function QuestionStep({ motion, questions, shown, onBack }: {
     try {
       router.push(`/trial/${await fileCase(String(form.get("full-name")).trim(), motion, answers)}`);
     } catch (error) {
-      setProblem((error as Error).message);
+      setProblem(error as Error);
     }
     setBusy(false);
   };
@@ -154,7 +179,7 @@ function QuestionStep({ motion, questions, shown, onBack }: {
       </label>
 
       <p className="text-sm text-pretty text-rail">The verdict is written by AI and is not professional advice.</p>
-      {problem && <p role="alert" className="rounded-md bg-walnut px-4 py-3 text-linen">{problem}</p>}
+      {problem && <Problem error={problem} />}
       <Button type="submit" look="primary" disabled={busy} className="w-full text-base sm:w-auto sm:px-8">
         {busy ? "Filing your case" : "Start the trial"}
       </Button>

@@ -40,6 +40,7 @@ T = TypeVar("T", bound=BaseModel)
 
 BIG = "openai/gpt-oss-120b"    # reasoning: judge and lawyers
 SMALL = "openai/gpt-oss-20b"   # fast: jurors and utility agents
+GUARD = "openai/gpt-oss-safeguard-20b"  # made for safety checks
 
 # Tried in this order when a role's own model has used up its daily limit.
 # Free tiers count per model, so each backup adds a full extra allowance.
@@ -54,9 +55,11 @@ class RoleConfig:
     model: str
     effort: str | None   # "low" / "medium" / "high", or None to not send it
     max_tokens: int      # includes hidden reasoning tokens, so be generous
+    patient: bool = True # False: at any rate limit, use a backup model instead of waiting
 
 
 DEFAULT_ROLES: dict[str, RoleConfig] = {
+    "safety":        RoleConfig(GUARD, "low", 1000, patient=False),  # a visitor is waiting
     "interviewer":   RoleConfig(SMALL, "low", 1500),
     "intake":        RoleConfig(SMALL, "low", 1500),
     "jury_selector": RoleConfig(SMALL, "low", 2000),
@@ -116,6 +119,7 @@ class LLMGateway:
                 model=os.getenv(f"LLM_MODEL_{key}", default.model),
                 effort=None if effort == "none" else effort,
                 max_tokens=int(os.getenv(f"LLM_MAX_TOKENS_{key}", default.max_tokens)),
+                patient=default.patient,
             )
         backups = os.getenv("LLM_BACKUP_MODELS")
         if backups is None:
@@ -174,7 +178,7 @@ class LLMGateway:
         if response_format:
             kwargs["response_format"] = response_format
 
-        resp = await self._create(cfg.model, kwargs)
+        resp = await self._create(cfg.model, kwargs, cfg.patient)
 
         u = self.usage[role]
         u.calls += 1
@@ -187,11 +191,12 @@ class LLMGateway:
             raise LLMError(f"{role}: the model refused: {msg.refusal}")
         return msg.content or ""
 
-    async def _create(self, preferred: str, kwargs: dict) -> ChatCompletion:
+    async def _create(self, preferred: str, kwargs: dict, patient: bool) -> ChatCompletion:
         """One completion. Waits out short limits; switches model on daily ones."""
         failures = 0
+        skipped: set[str] = set()  # for this call only
         while True:
-            model = self._available_model(preferred)
+            model = self._available_model(preferred, skipped)
             try:
                 async with self._limit:
                     return await self.client.chat.completions.create(model=model, **kwargs)
@@ -201,6 +206,9 @@ class LLMGateway:
                     self._resting[model] = time.monotonic() + wait
                     log.warning("%s has used up its daily limit, resting it for %d s", model, wait)
                     continue
+                if not patient:
+                    skipped.add(model)
+                    continue
                 error: Exception = e
             except (APIConnectionError, InternalServerError) as e:
                 wait, error = 2**failures, e
@@ -209,12 +217,12 @@ class LLMGateway:
                 raise error
             await asyncio.sleep(wait)
 
-    def _available_model(self, preferred: str) -> str:
+    def _available_model(self, preferred: str, skipped: set[str]) -> str:
         now = time.monotonic()
         for model in [preferred, *self.backups]:
-            if self._resting.get(model, 0) <= now:
+            if model not in skipped and self._resting.get(model, 0) <= now:
                 return model
-        raise OutOfRequests("every model has used up its daily limit")
+        raise OutOfRequests("every model has used up its limit")
 
 
 def _retry_after(error: RateLimitError) -> float:

@@ -22,6 +22,14 @@ class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+SafetyCategory = Literal["ok", "crisis", "medical", "harmful", "unclear"]
+
+
+class SafetyOut(_Strict):
+    """Before filing: may this question go to court?"""
+    category: SafetyCategory
+
+
 class IntakeQuestion(_Strict):
     question: str
     example: str   # a short sample answer, shown as a hint in the empty field

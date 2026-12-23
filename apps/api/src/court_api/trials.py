@@ -8,7 +8,7 @@ separate worker replaces the background task; the API routes stay the same.
 import asyncio
 import logging
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 
 from langgraph.checkpoint.memory import InMemorySaver
 
@@ -91,19 +91,25 @@ class TrialService:
         self._trials: dict[str, Trial] = {}
         self._tasks: set[asyncio.Task] = set()
 
+    @property
+    def busy(self) -> bool:
+        return len(self._tasks) >= self._max_running
+
     def get(self, trial_id: str) -> Trial | None:
         return self._trials.get(trial_id)
 
-    def start(self, motion: str, answers: list[str], name: str) -> Trial:
+    def start(self, motion: str, answers: list[str], name: str,
+              on_failure: Callable[[], None] = lambda: None) -> Trial:
         """Start a trial in the background and return at once.
 
         `name` is only for the verdict log; the agents never see it.
+        `on_failure` is called if the trial ends without a verdict.
         """
-        if len(self._tasks) >= self._max_running:
+        if self.busy:
             raise CourtBusy
         trial = Trial(uuid.uuid4().hex, motion, self._voice)
         self._trials[trial.id] = trial
-        task = asyncio.create_task(self._run(trial, motion, answers, name))
+        task = asyncio.create_task(self._run(trial, motion, answers, name, on_failure))
         self._tasks.add(task)  # keep a reference, or Python may drop the task halfway
         task.add_done_callback(self._tasks.discard)
         return trial
@@ -113,7 +119,8 @@ class TrialService:
             task.cancel()
         await asyncio.gather(*self._tasks, return_exceptions=True)
 
-    async def _run(self, trial: Trial, motion: str, answers: list[str], name: str) -> None:
+    async def _run(self, trial: Trial, motion: str, answers: list[str], name: str,
+                   on_failure: Callable[[], None]) -> None:
         async def emit(event: Event) -> None:
             # The runner's error text is for us (it is logged below), not for visitors.
             if event["type"] == "error":
@@ -146,6 +153,8 @@ class TrialService:
                     ruling=last["verdict"]["ruling"],
                     verdict=last["verdict"]["decision"],
                 ))
+            else:
+                on_failure()
             await trial.finish()
             await self._checkpoints.adelete_thread(trial.id)
             asyncio.get_running_loop().call_later(CLEAR_AFTER, self._trials.pop, trial.id, None)
