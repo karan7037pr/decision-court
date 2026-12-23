@@ -27,7 +27,7 @@ from typing import Literal
 
 from court.orchestrator.state import Juror, TrialState
 
-Role = Literal["interviewer", "intake", "jury_selector", "judge", "prosecutor", "defense", "juror"]
+Role = Literal["safety", "interviewer", "intake", "jury_selector", "judge", "prosecutor", "defense", "juror"]
 
 
 # ---------- Small building blocks ----------
@@ -98,7 +98,7 @@ def context_for(role: Role, state: TrialState, juror: Juror | None = None) -> st
     if role == "interviewer":
         parts = [_motion(state)]  # nothing else exists yet
 
-    elif role == "intake":
+    elif role in ("safety", "intake"):
         # Before the trial: case_facts still holds the user's RAW answers.
         answers = "\n".join(f"- {_safe(a)}" for a in state["case_facts"]) or "(no answers)"
         parts = [_motion(state), _tag("user_answers", answers)]

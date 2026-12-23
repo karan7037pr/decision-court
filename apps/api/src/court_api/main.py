@@ -10,6 +10,7 @@
 Settings (environment variables):
     COURT_AGENTS        "real" (default, uses your LLM key) or "fake" (instant and free)
     MAX_RUNNING_TRIALS  how many trials may run at once (default 1; free LLM plans are small)
+    TRIALS_PER_VISITOR  trials one visitor may start in 24 hours (default 2; 0 for no limit)
     VERDICTS_DB         file that keeps names, questions and verdicts (default data/verdicts.db)
     ADMIN_PASSWORD      opens the owner's page; without it, that page is switched off
     COURT_VOICES        "on" (default: the judge and lawyers speak) or "off" (captions only)
@@ -35,12 +36,16 @@ from court.agents.fake import FakeAgents
 from court.agents.gateway import LLMGateway
 from court.agents.llm import LLMAgents
 from court.agents.schemas import IntakeQuestion
+from court_api import safety
 from court_api.trials import CourtBusy, Trial, TrialService
 from court_api.verdict_log import LoggedVerdict, VerdictLog
+from court_api.visitors import DailyLimit, visitor_key
 from court_api.voice import AUDIO_TYPE, NoVoice, Voice
 
 log = logging.getLogger("court_api")
 
+CHECKS_PER_TRIAL = 10    # safety checks and questions a visitor may ask for, per allowed trial
+CHECK_TIMEOUT = 20       # seconds
 QUESTIONS_TIMEOUT = 15  # seconds; after this the page uses its own general questions
 
 Motion = Annotated[str, StringConstraints(strip_whitespace=True, min_length=10, max_length=200)]
@@ -91,6 +96,9 @@ def choose_agents() -> CourtAgents:
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.agents = choose_agents()
     app.state.verdict_log = VerdictLog(os.getenv("VERDICTS_DB", "data/verdicts.db"))
+    per_visitor = int(os.getenv("TRIALS_PER_VISITOR", "2"))
+    app.state.trial_limit = DailyLimit(per_visitor)
+    app.state.check_limit = DailyLimit(per_visitor * CHECKS_PER_TRIAL)
     voice = Voice.from_env()
     app.state.trials = TrialService(
         app.state.agents, int(os.getenv("MAX_RUNNING_TRIALS", "1")), app.state.verdict_log, voice)
@@ -113,23 +121,65 @@ async def healthz() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.post("/v1/questions")
+def visitor(request: Request) -> str:
+    return visitor_key(request.client.host if request.client else "")
+
+
+def refusal(status: int, kind: str, message: str) -> HTTPException:
+    """An answer the page shows as it is. `kind` lets it add a link to a helpline."""
+    return HTTPException(status, {"kind": kind, "message": message})
+
+
+def count_check(request: Request) -> None:
+    if not request.app.state.check_limit.take(visitor(request)):
+        raise refusal(429, "limit", "You have asked the clerk many times today. Please come back tomorrow.")
+
+
+@app.post("/v1/questions", dependencies=[Depends(count_check)])
 async def suggest_questions(draft: Draft, request: Request) -> Questions:
     agents: CourtAgents = request.app.state.agents
+    writing = asyncio.create_task(agents.intake_questions(draft.motion))  # at the same time, so nobody waits longer
     try:
         async with asyncio.timeout(QUESTIONS_TIMEOUT):
-            return Questions(questions=await agents.intake_questions(draft.motion))
+            await safety.check(agents, draft.motion, [])
+            return Questions(questions=await writing)
+    except safety.Refused as refused:
+        raise refusal(403, refused.category, str(refused)) from None
     except Exception:
         log.exception("Could not write intake questions")
         raise HTTPException(503, "The clerk could not prepare questions.") from None
+    finally:
+        writing.cancel()
 
 
-@app.post("/v1/cases", status_code=201)
+@app.post("/v1/cases", status_code=201, dependencies=[Depends(count_check)])
 async def file_case(case: NewCase, request: Request) -> CaseFiled:
+    trials: TrialService = request.app.state.trials
+    limit: DailyLimit = request.app.state.trial_limit
+    who = visitor(request)
+    answers = [a for a in case.answers if a]
+    busy = refusal(429, "busy", "The court is busy with another trial. Please try again in a few minutes.")
+
+    if trials.busy:
+        raise busy
+    if not limit.take(who):
+        raise refusal(429, "limit", "You have used your trials for today. Please come back tomorrow.")
     try:
-        trial = request.app.state.trials.start(case.motion, [a for a in case.answers if a], case.name)
-    except CourtBusy:
-        raise HTTPException(429, "The court is busy with another trial. Please try again in a few minutes.") from None
+        # Checked again here: the answers can change what a question means, and this call can be made without the form.
+        async with asyncio.timeout(CHECK_TIMEOUT):
+            await safety.check(request.app.state.agents, case.motion, answers)
+        trial = trials.start(case.motion, answers, case.name, on_failure=lambda: limit.give_back(who))
+    except BaseException as error:
+        limit.give_back(who)  # no trial, so it does not count
+        if isinstance(error, safety.Refused):
+            raise refusal(403, error.category, str(error)) from None
+        if isinstance(error, CourtBusy):
+            raise busy from None
+        if isinstance(error, Exception):
+            # Without the check there is no trial.
+            log.exception("Could not check a case")
+            raise refusal(503, "unavailable", "The court cannot take cases right now. Please try again later.") from None
+        raise
     return CaseFiled(id=trial.id)
 
 

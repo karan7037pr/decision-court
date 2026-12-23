@@ -22,6 +22,8 @@ from court.agents.schemas import (
     JudgmentOut,
     JuryPanelOut,
     LeaningOut,
+    SafetyCategory,
+    SafetyOut,
     VoteOut,
 )
 from court.orchestrator.state import Decision, Juror, Speaker, TrialState, Verdict, Vote
@@ -39,6 +41,12 @@ class LLMAgents:
         self.llm = gateway
 
     # ---- Before the case is filed ----
+
+    async def check_safety(self, motion: str, answers: list[str]) -> SafetyCategory:
+        view = cast(TrialState, {"motion": motion, "case_facts": answers})
+        out = await self.llm.json(
+            "safety", _ask(context_for("safety", view), "Choose the category of this case."), SafetyOut)
+        return out.category
 
     async def intake_questions(self, motion: str) -> list[IntakeQuestion]:
         view = cast(TrialState, {"motion": motion})

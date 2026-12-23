@@ -10,6 +10,16 @@ uv run --env-file ../../packages/court/.env --env-file .env uvicorn court_api.ma
 COURT_AGENTS=fake uv run uvicorn court_api.main:app --port 8000 --timeout-graceful-shutdown 3
 ```
 
+## Safety and limits
+
+Every case is checked by the AI before it is filed. Crisis and medical questions are pointed to help, harmful and
+meaningless ones are refused, and if the check cannot run there is no trial (`safety.py`). Clear signs of a crisis are
+caught without the AI.
+
+A visitor may start 2 trials in 24 hours (`TRIALS_PER_VISITOR`; 0 for no limit). Trials that fail on our side do not
+count. Visitors are told apart by IP address, kept in memory only (`visitors.py`), so a restart resets the count and
+people on the same network share it.
+
 ## Voices
 
 The judge and both lawyers speak, using [Phonon](https://docs.gradium.ai/guides/on-device-overview.md) (Phonon 31m and its

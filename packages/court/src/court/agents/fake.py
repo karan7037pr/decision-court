@@ -6,7 +6,7 @@ The data is shaped to exercise the full pipeline:
 - votes split 2-1 (so the verdict has a minority opinion)
 """
 
-from court.agents.schemas import IntakeQuestion
+from court.agents.schemas import IntakeQuestion, SafetyCategory
 from court.orchestrator.state import Decision, Juror, Speaker, TrialState, Verdict, Vote
 
 JURORS: list[Juror] = [
@@ -28,6 +28,14 @@ class FakeAgents:
     """Matches the CourtAgents protocol. No inheritance needed (see base.py)."""
 
     # ---- Before the case is filed ----
+
+    async def check_safety(self, motion: str, answers: list[str]) -> SafetyCategory:
+        # Write one of these words in brackets to try its answer, such as "Should I test [harmful] cases?"
+        text = " ".join([motion, *answers])
+        for category in ("crisis", "medical", "harmful", "unclear"):
+            if f"[{category}]" in text:
+                return category
+        return "ok"
 
     async def intake_questions(self, motion: str) -> list[IntakeQuestion]:
         return [

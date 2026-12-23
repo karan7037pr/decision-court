@@ -27,4 +27,5 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --start-period=10s \
   CMD ["python", "-c", "import urllib.request as r; r.urlopen('http://localhost:8000/healthz', timeout=3)"]
 # One process only: running trials live in its memory.
-CMD ["uvicorn", "court_api.main:app", "--host", "0.0.0.0", "--port", "8000", "--timeout-graceful-shutdown", "3"]
+# No access log: it would keep visitors' IP addresses.
+CMD ["uvicorn", "court_api.main:app", "--host", "0.0.0.0", "--port", "8000", "--timeout-graceful-shutdown", "3", "--no-access-log"]
