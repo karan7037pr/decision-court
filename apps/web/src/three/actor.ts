@@ -43,6 +43,7 @@ export interface Speech {
   text: string;
   /** Seconds since this text started. */
   time: number;
+  wordSeconds: number;
 }
 
 /** One person in the courtroom: body animation, blinking and a moving mouth. */
@@ -105,7 +106,7 @@ export class Actor {
     }
     this.mixer.update(dt);
 
-    const { viseme, strength } = speech ? mouthShape(speech.text, speech.time) : { viseme: 0, strength: 0 };
+    const { viseme, strength } = speech ? mouthShape(speech.text, speech.time, speech.wordSeconds) : { viseme: 0, strength: 0 };
     const blinkTime = (time + this.phase) % 3.9;
     const blink = blinkTime < 0.18 ? Math.sin((blinkTime / 0.18) * Math.PI) : 0;
     for (const mesh of this.meshes) this.setFace(mesh, viseme, strength, blink, ease(20, dt));

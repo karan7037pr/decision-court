@@ -48,7 +48,17 @@
       "phase": "opening",
       "speaker": "judge",
       "speaker_id": "judge",
-      "text": "The court is now in session. The motion before us is: “Should I quit my job to start a startup?” The prosecution will argue against the motion, the defense will argue for it. A jury of three will hear each side, then deliberate in private. After deliberation I will return to announce the verdict and explain the reasoning. All arguments must be based on the facts presented and general knowledge; no external evidence will be admitted. Each side will have equal time to present their case before the jury retires. Let the proceedings begin."
+      "text": "The court is now in session. The motion before us is: “Should I quit my job to start a startup?” The prosecution will argue against the motion, the defense will argue for it. A jury of three will hear each side, then deliberate in private. After deliberation I will return to announce the verdict and explain the reasoning. All arguments must be based on the facts presented and general knowledge; no external evidence will be admitted. Each side will have equal time to present their case before the jury retires. Let the proceedings begin.",
+      "sentences": [
+        "The court is now in session.",
+        "The motion before us is: “Should I quit my job to start a startup?”",
+        "The prosecution will argue against the motion, the defense will argue for it.",
+        "A jury of three will hear each side, then deliberate in private.",
+        "After deliberation I will return to announce the verdict and explain the reasoning.",
+        "All arguments must be based on the facts presented and general knowledge; no external evidence will be admitted.",
+        "Each side will have equal time to present their case before the jury retires.",
+        "Let the proceedings begin."
+      ]
     },
     {
       "type": "turn",
@@ -56,7 +66,16 @@
       "phase": "opening",
       "speaker": "prosecutor",
       "speaker_id": "prosecutor",
-      "text": "Ladies and gentlemen of the jury, I ask you to consider the stark reality of this decision. The user has only four months of savings left; most startups need at least twelve to eighteen months of runway before any real revenue materializes. Even with three pilot customers, that income is minimal and far from sustainable. They lack a co‑founder, a partner who can share the burden, provide complementary skills, and lend credibility to investors. Most importantly, their former employer has offered a safety net—a guaranteed return within a year. Walking away now trades a secure, releasable position for a high‑risk gamble with no safety net and insufficient capital. The prudent choice is to stay."
+      "text": "Ladies and gentlemen of the jury, I ask you to consider the stark reality of this decision. The user has only four months of savings left; most startups need at least twelve to eighteen months of runway before any real revenue materializes. Even with three pilot customers, that income is minimal and far from sustainable. They lack a co‑founder, a partner who can share the burden, provide complementary skills, and lend credibility to investors. Most importantly, their former employer has offered a safety net—a guaranteed return within a year. Walking away now trades a secure, releasable position for a high‑risk gamble with no safety net and insufficient capital. The prudent choice is to stay.",
+      "sentences": [
+        "Ladies and gentlemen of the jury, I ask you to consider the stark reality of this decision.",
+        "The user has only four months of savings left; most startups need at least twelve to eighteen months of runway before any real revenue materializes.",
+        "Even with three pilot customers, that income is minimal and far from sustainable.",
+        "They lack a co‑founder, a partner who can share the burden, provide complementary skills, and lend credibility to investors.",
+        "Most importantly, their former employer has offered a safety net—a guaranteed return within a year.",
+        "Walking away now trades a secure, releasable position for a high‑risk gamble with no safety net and insufficient capital.",
+        "The prudent choice is to stay."
+      ]
     },
     {
       "type": "turn",
@@ -64,7 +83,15 @@
       "phase": "opening",
       "speaker": "defense",
       "speaker_id": "defense",
-      "text": "Your Honor, members of the jury, I ask you to see the opportunity, not just the risk. The user already has three paying pilot customers, proof that the product meets a real need and that revenue can begin flowing. With four months of savings they can buy enough runway to validate the model, iterate, and demonstrate traction to investors (generally, early traction shortens fundraising cycles). The former employer’s promise of a return within a year gives a genuine safety net, allowing the user to quit now and still have a fallback if required. Finally, starting alone is not a dead‑end; many founders recruit complementary co‑founders after proving the concept. The upside—ownership, growth, and the chance to turn a proven pilot into a sustainable business—justifies the leap."
+      "text": "Your Honor, members of the jury, I ask you to see the opportunity, not just the risk. The user already has three paying pilot customers, proof that the product meets a real need and that revenue can begin flowing. With four months of savings they can buy enough runway to validate the model, iterate, and demonstrate traction to investors (generally, early traction shortens fundraising cycles). The former employer’s promise of a return within a year gives a genuine safety net, allowing the user to quit now and still have a fallback if required. Finally, starting alone is not a dead‑end; many founders recruit complementary co‑founders after proving the concept. The upside—ownership, growth, and the chance to turn a proven pilot into a sustainable business—justifies the leap.",
+      "sentences": [
+        "Your Honor, members of the jury, I ask you to see the opportunity, not just the risk.",
+        "The user already has three paying pilot customers, proof that the product meets a real need and that revenue can begin flowing.",
+        "With four months of savings they can buy enough runway to validate the model, iterate, and demonstrate traction to investors (generally, early traction shortens fundraising cycles).",
+        "The former employer’s promise of a return within a year gives a genuine safety net, allowing the user to quit now and still have a fallback if required.",
+        "Finally, starting alone is not a dead‑end; many founders recruit complementary co‑founders after proving the concept.",
+        "The upside—ownership, growth, and the chance to turn a proven pilot into a sustainable business—justifies the leap."
+      ]
     },
     {
       "type": "jury_update",
@@ -85,7 +112,15 @@
       "phase": "prosecution_case",
       "speaker": "prosecutor",
       "speaker_id": "prosecutor",
-      "text": "Ladies and gentlemen, I urge you to weigh the hidden costs of walking away now. With only four months of personal savings, the user will lose a regular paycheck, health benefits, and any retirement contributions that a salaried position provides. Those essentials must still be paid even while the fledgling venture scrapes by, forcing the user to dip into personal reserves far faster than anticipated. The promise of a return to the former employer is speculative; a re‑hire after a year often comes at a lower rank or salary, and there’s no guarantee the same team will still exist. Moreover, three pilot customers do not prove a scalable market—early adopters can disappear, leaving the startup with no revenue stream. The prudent path is to stay employed, grow the idea on the side, and avoid jeopardizing financial stability for an untested gamble."
+      "text": "Ladies and gentlemen, I urge you to weigh the hidden costs of walking away now. With only four months of personal savings, the user will lose a regular paycheck, health benefits, and any retirement contributions that a salaried position provides. Those essentials must still be paid even while the fledgling venture scrapes by, forcing the user to dip into personal reserves far faster than anticipated. The promise of a return to the former employer is speculative; a re‑hire after a year often comes at a lower rank or salary, and there’s no guarantee the same team will still exist. Moreover, three pilot customers do not prove a scalable market—early adopters can disappear, leaving the startup with no revenue stream. The prudent path is to stay employed, grow the idea on the side, and avoid jeopardizing financial stability for an untested gamble.",
+      "sentences": [
+        "Ladies and gentlemen, I urge you to weigh the hidden costs of walking away now.",
+        "With only four months of personal savings, the user will lose a regular paycheck, health benefits, and any retirement contributions that a salaried position provides.",
+        "Those essentials must still be paid even while the fledgling venture scrapes by, forcing the user to dip into personal reserves far faster than anticipated.",
+        "The promise of a return to the former employer is speculative; a re‑hire after a year often comes at a lower rank or salary, and there’s no guarantee the same team will still exist.",
+        "Moreover, three pilot customers do not prove a scalable market—early adopters can disappear, leaving the startup with no revenue stream.",
+        "The prudent path is to stay employed, grow the idea on the side, and avoid jeopardizing financial stability for an untested gamble."
+      ]
     },
     {
       "type": "turn",
@@ -93,7 +128,13 @@
       "phase": "prosecution_case",
       "speaker": "defense",
       "speaker_id": "defense",
-      "text": "Your Honor, while the prosecutor worries about losing a paycheck and benefits, the four months of savings give a concrete runway to cover living costs and health insurance through the marketplace, allowing the user to focus on growth without immediate depletion. The former employer’s offer is not speculative; it is a written guarantee of re‑hire within a year, a real safety net that many entrepreneurs use to mitigate risk. The three paying pilots already validate demand; early customers are the strongest signal investors look for, and they can be expanded into a scalable base with modest additional funding. Thus the perceived risks are manageable and the upside compelling."
+      "text": "Your Honor, while the prosecutor worries about losing a paycheck and benefits, the four months of savings give a concrete runway to cover living costs and health insurance through the marketplace, allowing the user to focus on growth without immediate depletion. The former employer’s offer is not speculative; it is a written guarantee of re‑hire within a year, a real safety net that many entrepreneurs use to mitigate risk. The three paying pilots already validate demand; early customers are the strongest signal investors look for, and they can be expanded into a scalable base with modest additional funding. Thus the perceived risks are manageable and the upside compelling.",
+      "sentences": [
+        "Your Honor, while the prosecutor worries about losing a paycheck and benefits, the four months of savings give a concrete runway to cover living costs and health insurance through the marketplace, allowing the user to focus on growth without immediate depletion.",
+        "The former employer’s offer is not speculative; it is a written guarantee of re‑hire within a year, a real safety net that many entrepreneurs use to mitigate risk.",
+        "The three paying pilots already validate demand; early customers are the strongest signal investors look for, and they can be expanded into a scalable base with modest additional funding.",
+        "Thus the perceived risks are manageable and the upside compelling."
+      ]
     },
     {
       "type": "turn",
@@ -101,7 +142,14 @@
       "phase": "prosecution_case",
       "speaker": "prosecutor",
       "speaker_id": "prosecutor",
-      "text": "Ladies and gentlemen, consider the hidden legal and professional hazards. The idea was conceived while the user was still employed; many firms assert ownership over any invention made on their time, so quitting now could spark an IP dispute that drains time and money. Moreover, leaving eliminates the day‑to‑day exposure to industry best practices, mentorship, and the credibility that a current résumé provides—assets that are priceless when courting investors later. By staying, the user can accrue additional savings, strengthen their network, and perhaps negotiate a formal sabbatical, preserving both capital and legal safety while the startup matures in the background. The wiser course is to remain employed."
+      "text": "Ladies and gentlemen, consider the hidden legal and professional hazards. The idea was conceived while the user was still employed; many firms assert ownership over any invention made on their time, so quitting now could spark an IP dispute that drains time and money. Moreover, leaving eliminates the day‑to‑day exposure to industry best practices, mentorship, and the credibility that a current résumé provides—assets that are priceless when courting investors later. By staying, the user can accrue additional savings, strengthen their network, and perhaps negotiate a formal sabbatical, preserving both capital and legal safety while the startup matures in the background. The wiser course is to remain employed.",
+      "sentences": [
+        "Ladies and gentlemen, consider the hidden legal and professional hazards.",
+        "The idea was conceived while the user was still employed; many firms assert ownership over any invention made on their time, so quitting now could spark an IP dispute that drains time and money.",
+        "Moreover, leaving eliminates the day‑to‑day exposure to industry best practices, mentorship, and the credibility that a current résumé provides—assets that are priceless when courting investors later.",
+        "By staying, the user can accrue additional savings, strengthen their network, and perhaps negotiate a formal sabbatical, preserving both capital and legal safety while the startup matures in the background.",
+        "The wiser course is to remain employed."
+      ]
     },
     {
       "type": "turn",
@@ -109,7 +157,13 @@
       "phase": "prosecution_case",
       "speaker": "defense",
       "speaker_id": "defense",
-      "text": "Your Honor, the IP concern presumes the employer will claim ownership, yet the case facts show they have already offered a written re‑hire guarantee, indicating a willingness to respect the user’s independent work. The user can formalize a simple IP waiver or carve‑out before leaving, a standard practice that eliminates the dispute risk. As for mentorship, staying does not guarantee continued access; the user can tap the same industry network, attend accelerators, and hire advisors—resources many founders use once they have traction. Finally, the three paying pilots already demonstrate market validation, a stronger signal to investors than any résumé, making the potential reward far outweigh the speculative legal worry."
+      "text": "Your Honor, the IP concern presumes the employer will claim ownership, yet the case facts show they have already offered a written re‑hire guarantee, indicating a willingness to respect the user’s independent work. The user can formalize a simple IP waiver or carve‑out before leaving, a standard practice that eliminates the dispute risk. As for mentorship, staying does not guarantee continued access; the user can tap the same industry network, attend accelerators, and hire advisors—resources many founders use once they have traction. Finally, the three paying pilots already demonstrate market validation, a stronger signal to investors than any résumé, making the potential reward far outweigh the speculative legal worry.",
+      "sentences": [
+        "Your Honor, the IP concern presumes the employer will claim ownership, yet the case facts show they have already offered a written re‑hire guarantee, indicating a willingness to respect the user’s independent work.",
+        "The user can formalize a simple IP waiver or carve‑out before leaving, a standard practice that eliminates the dispute risk.",
+        "As for mentorship, staying does not guarantee continued access; the user can tap the same industry network, attend accelerators, and hire advisors—resources many founders use once they have traction.",
+        "Finally, the three paying pilots already demonstrate market validation, a stronger signal to investors than any résumé, making the potential reward far outweigh the speculative legal worry."
+      ]
     },
     {
       "type": "jury_update",
@@ -130,7 +184,14 @@
       "phase": "defense_case",
       "speaker": "defense",
       "speaker_id": "defense",
-      "text": "Your Honor, the decisive factor is time. With three paying pilots already demonstrating real revenue, the market signal is fresh; a four‑month sprint funded by the user’s savings can convert these pilots into recurring contracts, lock in reference customers, and produce the traction data investors demand within weeks—not months. The employer’s written re‑hire guarantee isn’t just a safety net; it can be leveraged now to secure a short‑term bridge loan, extending runway without diluting ownership. Moreover, walking away now preserves the founder’s credibility: showing the willingness to bet on one’s own product signals commitment that investors reward far more than a résumé. The upside—ownership, exponential earnings, and the chance to capture a market niche before competitors appear—clearly outweigh the manageable, time‑bound risks."
+      "text": "Your Honor, the decisive factor is time. With three paying pilots already demonstrating real revenue, the market signal is fresh; a four‑month sprint funded by the user’s savings can convert these pilots into recurring contracts, lock in reference customers, and produce the traction data investors demand within weeks—not months. The employer’s written re‑hire guarantee isn’t just a safety net; it can be leveraged now to secure a short‑term bridge loan, extending runway without diluting ownership. Moreover, walking away now preserves the founder’s credibility: showing the willingness to bet on one’s own product signals commitment that investors reward far more than a résumé. The upside—ownership, exponential earnings, and the chance to capture a market niche before competitors appear—clearly outweigh the manageable, time‑bound risks.",
+      "sentences": [
+        "Your Honor, the decisive factor is time.",
+        "With three paying pilots already demonstrating real revenue, the market signal is fresh; a four‑month sprint funded by the user’s savings can convert these pilots into recurring contracts, lock in reference customers, and produce the traction data investors demand within weeks—not months.",
+        "The employer’s written re‑hire guarantee isn’t just a safety net; it can be leveraged now to secure a short‑term bridge loan, extending runway without diluting ownership.",
+        "Moreover, walking away now preserves the founder’s credibility: showing the willingness to bet on one’s own product signals commitment that investors reward far more than a résumé.",
+        "The upside—ownership, exponential earnings, and the chance to capture a market niche before competitors appear—clearly outweigh the manageable, time‑bound risks."
+      ]
     },
     {
       "type": "turn",
@@ -138,7 +199,14 @@
       "phase": "defense_case",
       "speaker": "prosecutor",
       "speaker_id": "prosecutor",
-      "text": "Ladies and gentlemen, the notion that a four‑month sprint will magically lock in recurring contracts ignores the reality that product refinement, sales cycles, and contract negotiations routinely exceed a single quarter, especially when the founder must wear every hat alone. Even if the pilot revenue covers living expenses, it will not fund development, marketing, or legal costs, forcing the founder to dip into personal reserves far sooner than the alleged runway. Soliciting a bridge loan from a former employer creates a conflict of interest that can jeopardize the written re‑hire guarantee and may even be refused on policy grounds. Finally, rushing to prove commitment can appear as desperation, not confidence, eroding investor trust rather than building it. The prudent path remains to stay employed while the venture matures."
+      "text": "Ladies and gentlemen, the notion that a four‑month sprint will magically lock in recurring contracts ignores the reality that product refinement, sales cycles, and contract negotiations routinely exceed a single quarter, especially when the founder must wear every hat alone. Even if the pilot revenue covers living expenses, it will not fund development, marketing, or legal costs, forcing the founder to dip into personal reserves far sooner than the alleged runway. Soliciting a bridge loan from a former employer creates a conflict of interest that can jeopardize the written re‑hire guarantee and may even be refused on policy grounds. Finally, rushing to prove commitment can appear as desperation, not confidence, eroding investor trust rather than building it. The prudent path remains to stay employed while the venture matures.",
+      "sentences": [
+        "Ladies and gentlemen, the notion that a four‑month sprint will magically lock in recurring contracts ignores the reality that product refinement, sales cycles, and contract negotiations routinely exceed a single quarter, especially when the founder must wear every hat alone.",
+        "Even if the pilot revenue covers living expenses, it will not fund development, marketing, or legal costs, forcing the founder to dip into personal reserves far sooner than the alleged runway.",
+        "Soliciting a bridge loan from a former employer creates a conflict of interest that can jeopardize the written re‑hire guarantee and may even be refused on policy grounds.",
+        "Finally, rushing to prove commitment can appear as desperation, not confidence, eroding investor trust rather than building it.",
+        "The prudent path remains to stay employed while the venture matures."
+      ]
     },
     {
       "type": "turn",
@@ -146,7 +214,13 @@
       "phase": "defense_case",
       "speaker": "defense",
       "speaker_id": "defense",
-      "text": "Your Honor, I submit that the decisive advantage of quitting now is the ability to devote undivided focus to the venture—a factor that, in early‑stage companies, accelerates learning loops and product‑market fit far beyond what a part‑time effort ever could (generally). With four months of savings the founder can cover living costs while operating at full speed, avoiding the slow‑down that a day job imposes on critical decisions, pivots, and rapid iteration. Full‑time commitment also makes the startup far more attractive to a future co‑founder or early hire, who will see genuine dedication rather than a side project. Finally, the equity the founder stands to earn by building a company now vastly exceeds the incremental salary growth of remaining employed, turning a modest safety net into a calculated bet on exponential personal and financial return."
+      "text": "Your Honor, I submit that the decisive advantage of quitting now is the ability to devote undivided focus to the venture—a factor that, in early‑stage companies, accelerates learning loops and product‑market fit far beyond what a part‑time effort ever could (generally). With four months of savings the founder can cover living costs while operating at full speed, avoiding the slow‑down that a day job imposes on critical decisions, pivots, and rapid iteration. Full‑time commitment also makes the startup far more attractive to a future co‑founder or early hire, who will see genuine dedication rather than a side project. Finally, the equity the founder stands to earn by building a company now vastly exceeds the incremental salary growth of remaining employed, turning a modest safety net into a calculated bet on exponential personal and financial return.",
+      "sentences": [
+        "Your Honor, I submit that the decisive advantage of quitting now is the ability to devote undivided focus to the venture—a factor that, in early‑stage companies, accelerates learning loops and product‑market fit far beyond what a part‑time effort ever could (generally).",
+        "With four months of savings the founder can cover living costs while operating at full speed, avoiding the slow‑down that a day job imposes on critical decisions, pivots, and rapid iteration.",
+        "Full‑time commitment also makes the startup far more attractive to a future co‑founder or early hire, who will see genuine dedication rather than a side project.",
+        "Finally, the equity the founder stands to earn by building a company now vastly exceeds the incremental salary growth of remaining employed, turning a modest safety net into a calculated bet on exponential personal and financial return."
+      ]
     },
     {
       "type": "turn",
@@ -154,7 +228,13 @@
       "phase": "defense_case",
       "speaker": "prosecutor",
       "speaker_id": "prosecutor",
-      "text": "Ladies and gentlemen, even if the founder could devote every hour to the venture, abandoning a stable job erodes professional capital that cannot be rebuilt quickly—seniority, reputation, and a track record of delivering within an organization, all of which investors value as proof of execution discipline. Full‑time focus also removes the safety net of a corporate learning environment, where mentorship, structured feedback loops, and cross‑functional collaboration sharpen strategic thinking; without it, the founder must reinvent those processes alone, increasing the likelihood of costly missteps. Moreover, the psychological pressure of surviving on a finite runway often precipitates premature pivots or overly aggressive spending, jeopardizing the very equity upside the defense touts. The wiser course is to retain the employment platform while the idea matures on the side."
+      "text": "Ladies and gentlemen, even if the founder could devote every hour to the venture, abandoning a stable job erodes professional capital that cannot be rebuilt quickly—seniority, reputation, and a track record of delivering within an organization, all of which investors value as proof of execution discipline. Full‑time focus also removes the safety net of a corporate learning environment, where mentorship, structured feedback loops, and cross‑functional collaboration sharpen strategic thinking; without it, the founder must reinvent those processes alone, increasing the likelihood of costly missteps. Moreover, the psychological pressure of surviving on a finite runway often precipitates premature pivots or overly aggressive spending, jeopardizing the very equity upside the defense touts. The wiser course is to retain the employment platform while the idea matures on the side.",
+      "sentences": [
+        "Ladies and gentlemen, even if the founder could devote every hour to the venture, abandoning a stable job erodes professional capital that cannot be rebuilt quickly—seniority, reputation, and a track record of delivering within an organization, all of which investors value as proof of execution discipline.",
+        "Full‑time focus also removes the safety net of a corporate learning environment, where mentorship, structured feedback loops, and cross‑functional collaboration sharpen strategic thinking; without it, the founder must reinvent those processes alone, increasing the likelihood of costly missteps.",
+        "Moreover, the psychological pressure of surviving on a finite runway often precipitates premature pivots or overly aggressive spending, jeopardizing the very equity upside the defense touts.",
+        "The wiser course is to retain the employment platform while the idea matures on the side."
+      ]
     },
     {
       "type": "jury_update",
@@ -175,7 +255,14 @@
       "phase": "closing",
       "speaker": "prosecutor",
       "speaker_id": "prosecutor",
-      "text": "Ladies and gentlemen, the facts leave no doubt that quitting now is a reckless gamble. With only four months of savings, the founder would lose a reliable paycheck, benefits and a safety net far sooner than anticipated. The three pilot customers are insufficient proof of a scalable market, and the absence of a co‑founder forces the founder to shoulder every role alone. Even the promised return to the former employer is uncertain and may come at reduced rank or salary, while exposing the founder to potential IP disputes. The prudent path is to stay employed, grow the idea on the side, and preserve financial and professional stability."
+      "text": "Ladies and gentlemen, the facts leave no doubt that quitting now is a reckless gamble. With only four months of savings, the founder would lose a reliable paycheck, benefits and a safety net far sooner than anticipated. The three pilot customers are insufficient proof of a scalable market, and the absence of a co‑founder forces the founder to shoulder every role alone. Even the promised return to the former employer is uncertain and may come at reduced rank or salary, while exposing the founder to potential IP disputes. The prudent path is to stay employed, grow the idea on the side, and preserve financial and professional stability.",
+      "sentences": [
+        "Ladies and gentlemen, the facts leave no doubt that quitting now is a reckless gamble.",
+        "With only four months of savings, the founder would lose a reliable paycheck, benefits and a safety net far sooner than anticipated.",
+        "The three pilot customers are insufficient proof of a scalable market, and the absence of a co‑founder forces the founder to shoulder every role alone.",
+        "Even the promised return to the former employer is uncertain and may come at reduced rank or salary, while exposing the founder to potential IP disputes.",
+        "The prudent path is to stay employed, grow the idea on the side, and preserve financial and professional stability."
+      ]
     },
     {
       "type": "turn",
@@ -183,7 +270,15 @@
       "phase": "closing",
       "speaker": "defense",
       "speaker_id": "defense",
-      "text": "Your Honor, the record shows a founder with three paying pilots that already prove market demand. Four months of personal savings provide a concrete runway to cover living costs while the venture moves from pilot to recurring contracts. The former employer’s written guarantee of re‑hire within a year gives a genuine safety net, and a simple IP carve‑out can neutralize any ownership dispute. Working full‑time will accelerate learning loops, make the startup attractive to future co‑founders or early hires, and capture market momentum before competitors appear. The upside—ownership, exponential earnings, and a validated product—clearly outweigh the manageable, time‑bound risks. I respectfully ask you to grant the motion."
+      "text": "Your Honor, the record shows a founder with three paying pilots that already prove market demand. Four months of personal savings provide a concrete runway to cover living costs while the venture moves from pilot to recurring contracts. The former employer’s written guarantee of re‑hire within a year gives a genuine safety net, and a simple IP carve‑out can neutralize any ownership dispute. Working full‑time will accelerate learning loops, make the startup attractive to future co‑founders or early hires, and capture market momentum before competitors appear. The upside—ownership, exponential earnings, and a validated product—clearly outweigh the manageable, time‑bound risks. I respectfully ask you to grant the motion.",
+      "sentences": [
+        "Your Honor, the record shows a founder with three paying pilots that already prove market demand.",
+        "Four months of personal savings provide a concrete runway to cover living costs while the venture moves from pilot to recurring contracts.",
+        "The former employer’s written guarantee of re‑hire within a year gives a genuine safety net, and a simple IP carve‑out can neutralize any ownership dispute.",
+        "Working full‑time will accelerate learning loops, make the startup attractive to future co‑founders or early hires, and capture market momentum before competitors appear.",
+        "The upside—ownership, exponential earnings, and a validated product—clearly outweigh the manageable, time‑bound risks.",
+        "I respectfully ask you to grant the motion."
+      ]
     },
     {
       "type": "jury_update",
@@ -208,7 +303,14 @@
       "phase": "verdict",
       "speaker": "judge",
       "speaker_id": "judge",
-      "text": "The jury found the risks outweigh the potential upside. With only four months of savings you lack a sufficient runway to sustain living costs and product development, especially when you must wear every founder’s hat alone. The three pilot customers do not prove a scalable market and could disappear, leaving you without revenue. The promised re‑hire is speculative and may come at reduced rank or salary, offering no reliable safety net. Together these points make quitting a financially and professionally imprudent move, so the motion is denied."
+      "text": "The jury found the risks outweigh the potential upside. With only four months of savings you lack a sufficient runway to sustain living costs and product development, especially when you must wear every founder’s hat alone. The three pilot customers do not prove a scalable market and could disappear, leaving you without revenue. The promised re‑hire is speculative and may come at reduced rank or salary, offering no reliable safety net. Together these points make quitting a financially and professionally imprudent move, so the motion is denied.",
+      "sentences": [
+        "The jury found the risks outweigh the potential upside.",
+        "With only four months of savings you lack a sufficient runway to sustain living costs and product development, especially when you must wear every founder’s hat alone.",
+        "The three pilot customers do not prove a scalable market and could disappear, leaving you without revenue.",
+        "The promised re‑hire is speculative and may come at reduced rank or salary, offering no reliable safety net.",
+        "Together these points make quitting a financially and professionally imprudent move, so the motion is denied."
+      ]
     },
     {
       "type": "verdict",

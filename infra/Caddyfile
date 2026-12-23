@@ -1,0 +1,6 @@
+# Caddy gets and renews the HTTPS certificate by itself.
+{$API_DOMAIN} {
+	reverse_proxy api:8000 {
+		flush_interval -1 # send live trial events at once
+	}
+}

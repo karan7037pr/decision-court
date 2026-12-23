@@ -4,6 +4,7 @@ import Link from "next/link";
 import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { TrialEvent } from "@/lib/trial/events";
 import { SPEEDS, type TrialPlayer } from "@/lib/trial/player";
+import type { Sound } from "@/lib/trial/voice";
 import { Button, buttonClass } from "./Button";
 import { Captions, Waiting } from "./Captions";
 import { JuryMood } from "./JuryMood";
@@ -16,6 +17,13 @@ export interface WelcomeActions {
   begin: () => void;
   read: () => void;
 }
+
+const SOUND_BUTTON: Record<Sound, string> = {
+  on: "Mute",
+  off: "Unmute",
+  blocked: "Turn on sound",
+  gone: "No sound",
+};
 
 interface CourtroomProps {
   player: TrialPlayer;
@@ -30,7 +38,7 @@ interface CourtroomProps {
 }
 
 export function Courtroom({ player, events, record, welcome, problem }: CourtroomProps) {
-  const { beat, playing, speed, spokenWords, decided, hasNext, hasVerdict, waitingFor } = useSyncExternalStore(
+  const { beat, playing, speed, spokenWords, decided, hasNext, hasVerdict, waitingFor, sound } = useSyncExternalStore(
     player.subscribe, player.getSnapshot, player.getSnapshot);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -114,6 +122,9 @@ export function Courtroom({ player, events, record, welcome, problem }: Courtroo
               >
                 {speed}x
               </Button>
+              {sound && (
+                <Button onClick={() => player.toggleSound()} disabled={sound === "gone"}>{SOUND_BUTTON[sound]}</Button>
+              )}
               <Button onClick={() => player.skipToVerdict()} disabled={!hasVerdict}>Skip to verdict</Button>
               <Button onClick={readRecord} className="max-sm:hidden">Read as text</Button>
             </div>

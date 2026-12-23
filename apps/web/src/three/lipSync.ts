@@ -1,5 +1,3 @@
-import { SECONDS_PER_WORD } from "@/lib/trial/beats";
-
 /**
  * Which mouth shape (viseme) each letter makes. The numbers are the 15 standard
  * visemes on the models: 1 = P/B/M, 2 = F/V, ... 10 = "ah", 13 = "oh".
@@ -10,8 +8,8 @@ const LETTER_TO_VISEME: Record<string, number> = {
 };
 
 /** The mouth shape at `time` seconds into `text`. 0 means closed. */
-export function mouthShape(text: string, time: number): { viseme: number; strength: number } {
-  const position = time / SECONDS_PER_WORD;
+export function mouthShape(text: string, time: number, wordSeconds: number): { viseme: number; strength: number } {
+  const position = time / wordSeconds;
   const index = Math.floor(position);
   const progress = position - index;
   const word = (text.split(" ")[index] ?? "").toLowerCase().replace(/[^a-z]/g, "");

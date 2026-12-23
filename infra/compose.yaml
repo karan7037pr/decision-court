@@ -1,0 +1,31 @@
+# Runs the backend on one server: the API, and Caddy in front of it for HTTPS.
+#   cd infra && docker compose up -d --build
+name: court
+
+services:
+  api:
+    build:
+      context: ..
+      dockerfile: apps/api/Dockerfile
+    env_file: .env
+    volumes:
+      - verdicts:/app/data
+    restart: unless-stopped
+    logging: &logs
+      options: { max-size: 10m, max-file: "3" } # logs must not fill the disk
+
+  caddy:
+    image: caddy:2-alpine
+    ports: ["80:80", "443:443"]
+    environment:
+      API_DOMAIN: ${API_DOMAIN:?Set API_DOMAIN in infra/.env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+    depends_on: [api]
+    restart: unless-stopped
+    logging: *logs
+
+volumes:
+  verdicts: # names, questions and verdicts
+  certificates:

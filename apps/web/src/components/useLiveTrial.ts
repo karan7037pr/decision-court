@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { eventsUrl } from "@/lib/trial/api";
+import { audioUrl, eventsUrl } from "@/lib/trial/api";
 import type { TrialEvent } from "@/lib/trial/events";
 import { TrialPlayer } from "@/lib/trial/player";
+import { Voice } from "@/lib/trial/voice";
 
 export interface LiveTrial {
   motion: string;
@@ -29,7 +30,7 @@ export function useLiveTrial(id: string): { trial: LiveTrial | null; problem: Pr
       const event: TrialEvent = JSON.parse(data);
       if (event.type === "filed") {
         // Always the first event: it tells us what the trial is about.
-        player = new TrialPlayer(event.motion);
+        player = new TrialPlayer(event.motion, new Voice((clip) => audioUrl(id, clip)));
         setTrial({ motion: event.motion, player, events: [] });
       } else if (event.type === "error") {
         setProblem({ message: event.message, final: true });

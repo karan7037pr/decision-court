@@ -69,6 +69,7 @@ export function useStage(
 
     return () => {
       stopped = true;
+      player.pause(); // or the voice would go on after leaving the page
       cancelAnimationFrame(frame);
       resize.disconnect();
       visibility.disconnect();

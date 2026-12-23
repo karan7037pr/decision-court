@@ -18,12 +18,17 @@ export interface Beat {
   text: string;
   /** Seconds on screen at normal speed. */
   duration: number;
+  /** How fast the words light up. */
+  wordSeconds: number;
+  /** The spoken sentence this caption belongs to, and which part of it (0 to 1). */
+  clip?: { id: string; from: number; to: number };
   phase: Phase;
   leanings: Leanings;
 }
 
-export const SECONDS_PER_WORD = 0.33;
+const SECONDS_PER_WORD = 0.33;
 const PAUSE_AFTER_SPEECH = 0.7;
+const PAUSE_AFTER_SENTENCE = 0.3; // when there is a voice
 const MAX_CAPTION_WORDS = 24;
 
 const SPEAKER_LABELS: Record<Role, string> = {
@@ -61,6 +66,29 @@ function splitLongSentence(sentence: string): string[] {
   }
   if (cut === -1) return [sentence];
   return [words.slice(0, cut + 1), words.slice(cut + 1)].flatMap((part) => splitLongSentence(part.join(" ")));
+}
+
+/** The audio file of a sentence, as in ".../audio/<seq>/<number>". */
+export const clipId = (seq: number, number: number) => `${seq}/${number}`;
+
+/** Captions for a speech with a voice: they never cross a sentence, because each sentence is its own audio file. */
+function toSpokenCaptions(turn: Turn, sentences: string[]) {
+  return sentences.flatMap((sentence, number) => {
+    let end = 0;
+    return splitLongSentence(sentence).map((text) => {
+      const from = end / sentence.length;
+      end = Math.min(sentence.length, end + text.length + 1);
+      return { text, clip: { id: clipId(turn.seq, number), from, to: end / sentence.length } };
+    });
+  });
+}
+
+/** The same caption, timed to its audio instead of to reading speed. */
+export function timedToVoice(beat: Beat, clipSeconds: number): Beat {
+  if (!beat.clip) return beat;
+  const { from, to } = beat.clip;
+  const spoken = (to - from) * clipSeconds;
+  return { ...beat, wordSeconds: spoken / countWords(beat.text), duration: spoken + (to === 1 ? PAUSE_AFTER_SENTENCE : 0) };
 }
 
 /** Turns events into beats, one event at a time, so it works for live trials and recordings. */
@@ -116,14 +144,19 @@ export class BeatBuilder {
   }
 
   private beat(kind: Beat["kind"], shot: Shot, label: string, text: string, duration: number): Beat {
-    return { group: `${kind}-${this.phase}`, kind, shot, label, text, duration, phase: this.phase, leanings: this.leanings };
+    return { group: `${kind}-${this.phase}`, kind, shot, label, text, duration,
+      wordSeconds: SECONDS_PER_WORD, phase: this.phase, leanings: this.leanings };
   }
 
   private speech(turn: Turn, label: string): Beat[] {
     const shot: Shot = turn.speaker === "clerk" ? "wide" : turn.speaker === "juror" ? "jury" : turn.speaker;
-    return toCaptions(turn.text).map((text, i) => ({
+    const captions = turn.sentences
+      ? toSpokenCaptions(turn, turn.sentences)
+      : toCaptions(turn.text).map((text) => ({ text, clip: undefined }));
+    return captions.map(({ text, clip }, i) => ({
       ...this.beat("speech", shot === "judge" && i % 2 ? "bench" : shot, label, text, readingTime(text) + PAUSE_AFTER_SPEECH),
       group: `turn-${turn.seq}`,
+      clip,
       speaker: turn.speaker,
     }));
   }

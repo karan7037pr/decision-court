@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { countWords, SECONDS_PER_WORD, type Beat, type Shot } from "@/lib/trial/beats";
+import { countWords, type Beat, type Shot } from "@/lib/trial/beats";
 import type { Role } from "@/lib/trial/events";
 import { Actor } from "./actor";
 import { GavelScene } from "./gavel";
@@ -102,10 +102,10 @@ export class CourtroomStage {
       return flash;
     }
 
-    const speaking = beat.speaker && beatTime < countWords(beat.text) * SECONDS_PER_WORD;
+    const speaking = beat.speaker && beatTime < countWords(beat.text) * beat.wordSeconds;
     const speaker = speaking ? this.speakers[beat.speaker!] : undefined;
     for (const actor of this.actors) {
-      actor.update(this.time, dt, actor === speaker ? { text: beat.text, time: beatTime } : null);
+      actor.update(this.time, dt, actor === speaker ? { text: beat.text, time: beatTime, wordSeconds: beat.wordSeconds } : null);
     }
     this.moveCamera(beat.shot, dt);
     this.renderer.render(this.scene, this.camera);
