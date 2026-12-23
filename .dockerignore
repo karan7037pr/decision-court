@@ -1,0 +1,13 @@
+# Only what the backend needs goes into the image. Keys and saved data must never be in it.
+*
+!apps/api
+!packages/court
+**/.env
+**/.env.*
+**/.venv
+**/__pycache__
+**/.pytest_cache
+apps/api/data
+apps/api/scripts
+packages/court/scratch
+packages/court/tests

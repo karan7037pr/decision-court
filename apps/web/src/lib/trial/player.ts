@@ -1,8 +1,11 @@
-import { type Beat, BeatBuilder, countWords, SECONDS_PER_WORD } from "./beats";
+import { type Beat, BeatBuilder, clipId, countWords, timedToVoice } from "./beats";
 import type { TrialEvent } from "./events";
+import type { Sound, Voice } from "./voice";
 
 /** Seconds into the gavel scene when the decision appears: just after the hit. */
 const DECISION_DELAY = 1.35;
+/** How long a speaker waits for audio that is still downloading before going on without it. */
+const MAX_WAIT_FOR_VOICE = 4;
 export const SPEEDS = [1, 1.5, 2] as const;
 
 /** What the interface needs to draw. A new object is made only when something visible changes. */
@@ -20,6 +23,8 @@ export interface PlayerSnapshot {
   hasVerdict: boolean;
   /** Set when a live trial has not produced the next moment yet: what the court is doing meanwhile. */
   waitingFor: string | null;
+  /** Null when this trial has no voices. */
+  sound: Sound | null;
 }
 
 /**
@@ -31,6 +36,12 @@ export class TrialPlayer {
   private readonly builder: BeatBuilder;
   private readonly beats: Beat[];
   private index = 0;
+  /** The beat on screen: beats[index], timed to the voice when there is one. */
+  private current: Beat;
+  /** The audio clip that sets the pace right now, and its length. */
+  private speaking: { id: string; seconds: number } | null = null;
+  /** Seconds left to wait for audio before this beat starts. */
+  private patience = 0;
   /** Seconds into the current beat. */
   time = 0;
   private playing = false;
@@ -38,14 +49,19 @@ export class TrialPlayer {
   private snapshot: PlayerSnapshot;
   private readonly listeners = new Set<() => void>();
 
-  constructor(motion: string) {
+  constructor(motion: string, private readonly voice: Voice | null = null) {
     this.builder = new BeatBuilder(motion);
     this.beats = [this.builder.opening];
+    this.current = this.builder.opening;
+    if (voice) voice.onChange = () => this.publish();
     this.snapshot = this.takeSnapshot();
   }
 
   push(...events: TrialEvent[]) {
-    for (const event of events) this.beats.push(...this.builder.push(event));
+    for (const event of events) {
+      this.beats.push(...this.builder.push(event));
+      if (event.type === "turn") event.sentences?.forEach((_, number) => this.voice?.add(clipId(event.seq, number)));
+    }
     this.publish();
   }
 
@@ -64,8 +80,13 @@ export class TrialPlayer {
 
   tick(dt: number) {
     if (!this.playing) return;
-    const { duration, kind } = this.beats[this.index];
-    this.time += dt * (kind === "gavel" ? 1 : this.speed);
+    if (this.patience > 0 && !this.startVoice(dt)) return;
+
+    const { duration, kind, clip } = this.current;
+    const heard = this.speaking && this.voice?.position;
+    // While someone speaks, their voice is the clock, so captions and mouths cannot drift away from it.
+    if (this.speaking && clip && typeof heard === "number") this.time = Math.max(this.time, heard - clip.from * this.speaking.seconds);
+    else this.time += dt * (kind === "gavel" ? 1 : this.speed);
     // At the last beat we have, wait: a live trial may still send more.
     if (this.time >= duration && this.index < this.beats.length - 1) this.goTo(this.index + 1);
     else this.publish();
@@ -73,16 +94,26 @@ export class TrialPlayer {
 
   play() {
     this.playing = true;
+    this.voice?.start();
+    if (this.speaking) this.voice?.resume();
     this.publish();
   }
 
   pause() {
     this.playing = false;
+    this.voice?.pause();
     this.publish();
   }
 
   setSpeed(speed: number) {
     this.speed = speed;
+    this.voice?.setSpeed(speed);
+    this.publish();
+  }
+
+  /** Mute or unmute. A voice that was off starts again with the next sentence. */
+  toggleSound() {
+    this.voice?.toggle();
     this.publish();
   }
 
@@ -112,21 +143,50 @@ export class TrialPlayer {
   private goTo(index: number) {
     this.index = index;
     this.time = 0;
+    this.current = this.beats[index];
+    this.patience = 0;
+    const { clip } = this.current;
+    if (clip && clip.from > 0 && clip.id === this.speaking?.id) {
+      // The next caption of the same sentence: the voice simply continues.
+      this.current = timedToVoice(this.current, this.speaking.seconds);
+    } else {
+      this.speaking = null;
+      this.voice?.pause();
+      if (clip?.from === 0 && this.voice) this.patience = MAX_WAIT_FOR_VOICE;
+    }
     this.publish();
   }
 
+  /** Starts the voice of this beat. False while its audio is still downloading. */
+  private startVoice(dt: number): boolean {
+    const { clip } = this.current;
+    const length = clip && this.voice ? this.voice.lengthOf(clip.id) : null;
+    if (length === "loading" && this.patience > dt) {
+      this.patience -= dt;
+      return false;
+    }
+    this.patience = 0;
+    if (clip && typeof length === "number") {
+      this.speaking = { id: clip.id, seconds: length };
+      this.current = timedToVoice(this.current, length);
+      this.voice?.play(clip.id, this.speed);
+    }
+    return true;
+  }
+
   private takeSnapshot(): PlayerSnapshot {
-    const beat = this.beats[this.index];
+    const beat = this.current;
     const atEnd = this.index === this.beats.length - 1 && this.time >= beat.duration;
     return {
       beat,
       playing: this.playing,
       speed: this.speed,
-      spokenWords: Math.min(countWords(beat.text), Math.floor(this.time / SECONDS_PER_WORD) + 1),
+      spokenWords: Math.min(countWords(beat.text), Math.floor(this.time / beat.wordSeconds) + 1),
       decided: beat.kind === "gavel" && this.time >= DECISION_DELAY,
       hasNext: this.nextGroup() !== -1,
       hasVerdict: this.beats.at(-1)!.kind === "gavel",
       waitingFor: atEnd ? this.builder.waitingFor : null,
+      sound: this.voice?.hasClips ? this.voice.sound : null,
     };
   }
 

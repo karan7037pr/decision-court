@@ -22,6 +22,8 @@ export interface Turn {
   speaker: Role;
   speaker_id: string;
   text: string;
+  /** The speech cut into sentences, one audio file each. Only when this speech has a voice. */
+  sentences?: string[];
 }
 
 export interface Vote {

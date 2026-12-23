@@ -10,6 +10,15 @@ uv run --env-file ../../packages/court/.env --env-file .env uvicorn court_api.ma
 COURT_AGENTS=fake uv run uvicorn court_api.main:app --port 8000 --timeout-graceful-shutdown 3
 ```
 
+## Voices
+
+The judge and both lawyers speak, using [Phonon](https://docs.gradium.ai/guides/on-device-overview.md) (Phonon 31m and its
+voices are Apache 2.0). It runs inside the API: no key, no limit, and the speeches never leave the server. The first
+start downloads about 65 MB. If a voice cannot be made, the trial carries on without sound. `COURT_VOICES=off` turns
+voices off.
+
+`scripts/record_voices.py` makes voice samples, and the audio of the recorded trial on the home page.
+
 ## Who used the site
 
 Trials are kept in memory and cleared a minute after they end. Only three things are saved, in `data/verdicts.db`

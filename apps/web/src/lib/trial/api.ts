@@ -4,6 +4,9 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
 export const eventsUrl = (id: string) => `${API_URL}/v1/cases/${encodeURIComponent(id)}/events`;
 
+/** A spoken sentence. The clip is "<seq>/<number>". */
+export const audioUrl = (id: string, clip: string) => `${API_URL}/v1/cases/${encodeURIComponent(id)}/audio/${clip}`;
+
 export interface Question {
   question: string;
   /** A sample answer, shown as a hint in the empty field. */

@@ -17,6 +17,7 @@ from court.agents.gateway import OutOfRequests
 from court.orchestrator.graph import build_graph, make_serde
 from court.orchestrator.runner import Event, run_trial
 from court_api.verdict_log import LoggedVerdict, VerdictLog
+from court_api.voice import SpokenTrial, Voice
 
 log = logging.getLogger("court_api")
 
@@ -43,8 +44,9 @@ class CourtBusy(Exception):
 class Trial:
     """One trial's events. Any number of viewers can follow it, from any point."""
 
-    def __init__(self, trial_id: str, motion: str) -> None:
+    def __init__(self, trial_id: str, motion: str, voice: Voice | None) -> None:
         self.id = trial_id
+        self.spoken = SpokenTrial(voice) if voice else None
         self.events: list[Event] = [{"type": "filed", "motion": motion}]
         self.finished = False
         self._changed = asyncio.Condition()
@@ -79,11 +81,13 @@ class Trial:
 
 
 class TrialService:
-    def __init__(self, agents: CourtAgents, max_running: int, verdict_log: VerdictLog) -> None:
+    def __init__(self, agents: CourtAgents, max_running: int, verdict_log: VerdictLog,
+                 voice: Voice | None = None) -> None:
         self._checkpoints = InMemorySaver(serde=make_serde())
         self._graph = build_graph(agents, checkpointer=self._checkpoints)
         self._max_running = max_running
         self._verdict_log = verdict_log
+        self._voice = voice
         self._trials: dict[str, Trial] = {}
         self._tasks: set[asyncio.Task] = set()
 
@@ -97,7 +101,7 @@ class TrialService:
         """
         if len(self._tasks) >= self._max_running:
             raise CourtBusy
-        trial = Trial(uuid.uuid4().hex, motion)
+        trial = Trial(uuid.uuid4().hex, motion, self._voice)
         self._trials[trial.id] = trial
         task = asyncio.create_task(self._run(trial, motion, answers, name))
         self._tasks.add(task)  # keep a reference, or Python may drop the task halfway
@@ -112,8 +116,12 @@ class TrialService:
     async def _run(self, trial: Trial, motion: str, answers: list[str], name: str) -> None:
         async def emit(event: Event) -> None:
             # The runner's error text is for us (it is logged below), not for visitors.
-            if event["type"] != "error":
-                await trial.add(event)
+            if event["type"] == "error":
+                return
+            if event["type"] == "turn" and trial.spoken:
+                # The page asks for one audio file per sentence.
+                event = {**event, "sentences": trial.spoken.add(event["seq"], event["speaker"], event["text"])}
+            await trial.add(event)
 
         try:
             for attempt in range(1, ATTEMPTS + 1):

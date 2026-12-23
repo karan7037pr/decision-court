@@ -3,6 +3,7 @@
     POST /v1/questions           get questions that fit a decision
     POST /v1/cases               file a decision; the trial starts at once
     GET  /v1/cases/{id}/events   watch it live (Server-Sent Events)
+    GET  /v1/cases/{id}/audio/{seq}/{number}   one spoken sentence
     GET  /v1/admin/verdicts      name, question and verdict of past trials, for the site owner (needs the password)
     GET  /healthz                is the server up?
 
@@ -11,6 +12,7 @@ Settings (environment variables):
     MAX_RUNNING_TRIALS  how many trials may run at once (default 1; free LLM plans are small)
     VERDICTS_DB         file that keeps names, questions and verdicts (default data/verdicts.db)
     ADMIN_PASSWORD      opens the owner's page; without it, that page is switched off
+    COURT_VOICES        "on" (default: the judge and lawyers speak) or "off" (captions only)
     WEB_ORIGINS         comma-separated sites allowed to call the API
 """
 
@@ -25,7 +27,7 @@ from typing import Annotated
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field, StringConstraints
 
 from court.agents.base import CourtAgents
@@ -35,6 +37,7 @@ from court.agents.llm import LLMAgents
 from court.agents.schemas import IntakeQuestion
 from court_api.trials import CourtBusy, Trial, TrialService
 from court_api.verdict_log import LoggedVerdict, VerdictLog
+from court_api.voice import AUDIO_TYPE, NoVoice, Voice
 
 log = logging.getLogger("court_api")
 
@@ -88,8 +91,9 @@ def choose_agents() -> CourtAgents:
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.agents = choose_agents()
     app.state.verdict_log = VerdictLog(os.getenv("VERDICTS_DB", "data/verdicts.db"))
+    voice = Voice.from_env()
     app.state.trials = TrialService(
-        app.state.agents, int(os.getenv("MAX_RUNNING_TRIALS", "1")), app.state.verdict_log)
+        app.state.agents, int(os.getenv("MAX_RUNNING_TRIALS", "1")), app.state.verdict_log, voice)
     yield
     await app.state.trials.close()
     app.state.verdict_log.close()
@@ -163,6 +167,24 @@ async def watch(
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"},
     )
+
+
+@app.get("/v1/cases/{trial_id}/audio/{seq}/{number}")
+async def listen(trial_id: str, seq: int, number: int, request: Request) -> Response:
+    """Only sentences spoken in a trial can be asked for, so nobody can use the server to read out their own text.
+
+    503 means there will be no sound for a while, 502 that only this sentence failed.
+    """
+    trial: Trial | None = request.app.state.trials.get(trial_id)
+    if trial is None or trial.spoken is None:
+        raise HTTPException(404, "There is no audio for this trial.")
+    try:
+        audio = await trial.spoken.audio(seq, number)
+    except KeyError:
+        raise HTTPException(404, "There is no such sentence.") from None
+    except NoVoice as error:
+        raise HTTPException(503 if error.lasting else 502, "No sound right now.") from None
+    return Response(audio, media_type=AUDIO_TYPE, headers={"Cache-Control": "no-store"})
 
 
 async def to_sse(trial: Trial, start: int) -> AsyncIterator[str]:

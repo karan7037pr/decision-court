@@ -4,13 +4,14 @@ import Link from "next/link";
 import { type ReactNode, useState } from "react";
 import type { TrialRecording } from "@/lib/trial/events";
 import { TrialPlayer } from "@/lib/trial/player";
+import { Voice } from "@/lib/trial/voice";
 import { Button, buttonClass } from "./Button";
 import { Courtroom } from "./Courtroom";
 
 /** The home page: file your own decision, or watch a trial that already happened. */
 export function RecordedTrial({ recording, record }: { recording: TrialRecording; record: ReactNode }) {
   const [player] = useState(() => {
-    const trial = new TrialPlayer(recording.motion);
+    const trial = new TrialPlayer(recording.motion, new Voice((clip) => `/audio/quit-job/${clip}.mp3`));
     trial.push(...recording.events);
     return trial;
   });
