@@ -84,7 +84,7 @@ async def main() -> None:
         print(f"  {j['id']} {j['name']}: {j['persona']}")
 
     if path := os.environ.get("RECORD"):
-        trial = {"motion": motion, "case_facts": final["case_facts"], "events": events}
+        trial = {"motion": motion, "events": events}
         Path(path).write_text(json.dumps(trial, ensure_ascii=False, indent=2) + "\n")
         print(f"\nSaved recording to {path}")
 

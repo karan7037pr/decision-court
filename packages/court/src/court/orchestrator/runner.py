@@ -7,6 +7,7 @@ where events go (Redis Stream in production, a list in tests, print in a demo).
 Events are the contract with the frontend. Each is a small JSON-safe dict:
 
     {"type": "phase",       "phase": "opening"}
+    {"type": "case_facts",  "facts": ["The user has 4 months of savings.", ...]}
     {"type": "jury",        "jurors": [{"id": "juror-1", "name": ..., "persona": ...}, ...]}
     {"type": "turn",        "seq": 3, "phase": ..., "speaker": ..., "speaker_id": ..., "text": ...}
     {"type": "jury_update", "phase": ..., "leanings": {"juror-1": 40, ...}}
@@ -48,6 +49,9 @@ def to_events(update: dict, current_phase: str | None) -> list[Event]:
     phase = update.get("phase")
     if phase is not None and phase != current_phase:
         events.append({"type": "phase", "phase": str(phase)})
+
+    if update.get("case_facts"):
+        events.append({"type": "case_facts", "facts": list(update["case_facts"])})
 
     if update.get("jurors"):
         events.append({"type": "jury", "jurors": [dict(j) for j in update["jurors"]]})

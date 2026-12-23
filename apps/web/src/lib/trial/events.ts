@@ -42,7 +42,9 @@ export interface Verdict {
 export type Leanings = Record<string, number>;
 
 export type TrialEvent =
+  | { type: "filed"; motion: string }
   | { type: "phase"; phase: Phase }
+  | { type: "case_facts"; facts: string[] }
   | { type: "jury"; jurors: Juror[] }
   | ({ type: "turn" } & Turn)
   | { type: "jury_update"; phase: Phase; leanings: Leanings }
@@ -51,6 +53,5 @@ export type TrialEvent =
 
 export interface TrialRecording {
   motion: string;
-  case_facts: string[];
   events: TrialEvent[];
 }

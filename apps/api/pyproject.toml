@@ -1,0 +1,18 @@
+[project]
+name = "court-api"
+version = "0.1.0"
+description = "Decision Court API: file a case and watch its trial live"
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = [
+    "court",
+    "fastapi>=0.168.4",
+    "uvicorn>=0.58.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.14.0,<0.15.0"]
+build-backend = "uv_build"
+
+[tool.uv.sources]
+court = { path = "../../packages/court", editable = true }

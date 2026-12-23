@@ -1,0 +1,121 @@
+"""The HTTP API.
+
+    POST /v1/cases               file a decision; the trial starts at once
+    GET  /v1/cases/{id}/events   watch it live (Server-Sent Events)
+    GET  /healthz                is the server up?
+
+Settings (environment variables):
+    COURT_AGENTS        "real" (default, uses your LLM key) or "fake" (instant and free)
+    MAX_RUNNING_TRIALS  how many trials may run at once (default 1; free LLM plans are small)
+    WEB_ORIGINS         comma-separated sites allowed to call the API
+"""
+
+import asyncio
+import json
+import os
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from typing import Annotated
+
+from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field, StringConstraints
+
+from court.agents.base import CourtAgents
+from court.agents.fake import FakeAgents
+from court.agents.gateway import LLMGateway
+from court.agents.llm import LLMAgents
+from court_api.trials import CourtBusy, Trial, TrialService
+
+Motion = Annotated[str, StringConstraints(strip_whitespace=True, min_length=10, max_length=200)]
+Answer = Annotated[str, StringConstraints(strip_whitespace=True, max_length=400)]
+
+
+class NewCase(BaseModel):
+    motion: Motion
+    answers: list[Answer] = Field(default=[], max_length=6)
+
+
+class CaseFiled(BaseModel):
+    id: str
+
+
+class PacedFakeAgents(FakeAgents):
+    """Fake agents with a short pause per speech, to try the live page without an LLM."""
+
+    async def speak(self, actor, instruction, state) -> str:
+        await asyncio.sleep(1)
+        return await super().speak(actor, instruction, state)
+
+
+def choose_agents() -> CourtAgents:
+    kind = os.getenv("COURT_AGENTS", "real")
+    if kind == "fake":
+        return PacedFakeAgents()
+    if kind == "real":
+        return LLMAgents(LLMGateway.from_env())
+    raise ValueError(f"COURT_AGENTS must be 'real' or 'fake', not {kind!r}")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    app.state.trials = TrialService(choose_agents(), int(os.getenv("MAX_RUNNING_TRIALS", "1")))
+    yield
+    await app.state.trials.close()
+
+
+app = FastAPI(title="Decision Court API", lifespan=lifespan)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=os.getenv("WEB_ORIGINS", "http://localhost:3000").split(","),
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type", "Last-Event-ID"],
+)
+
+
+@app.get("/healthz")
+async def healthz() -> dict[str, str]:
+    return {"status": "ok"}
+
+
+@app.post("/v1/cases", status_code=201)
+async def file_case(case: NewCase, request: Request) -> CaseFiled:
+    try:
+        trial = request.app.state.trials.start(case.motion, [a for a in case.answers if a])
+    except CourtBusy:
+        raise HTTPException(429, "The court is busy with another trial. Please try again in a few minutes.") from None
+    return CaseFiled(id=trial.id)
+
+
+@app.get("/v1/cases/{trial_id}/events")
+async def watch(
+    trial_id: str,
+    request: Request,
+    last_event_id: Annotated[int | None, Header(ge=0)] = None,
+) -> StreamingResponse:
+    """Every event so far, then new ones as they happen.
+
+    After a dropped connection the browser reconnects by itself and sends
+    Last-Event-ID, so the viewer misses nothing and sees nothing twice.
+    """
+    trial: Trial | None = request.app.state.trials.get(trial_id)
+    if trial is None:
+        raise HTTPException(404, "There is no trial with this id.")
+    start = 0 if last_event_id is None else last_event_id + 1
+    return StreamingResponse(
+        to_sse(trial, start),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"},
+    )
+
+
+async def to_sse(trial: Trial, start: int) -> AsyncIterator[str]:
+    async for item in trial.follow(start):
+        if item is None:
+            yield ": still here\n\n"
+        else:
+            position, event = item
+            yield f"id: {position}\ndata: {json.dumps(event, ensure_ascii=False)}\n\n"
+    # Tells the page to close; otherwise the browser would reconnect forever.
+    yield "event: end\ndata: {}\n\n"
