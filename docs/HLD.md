@@ -564,6 +564,7 @@ decision-court/
 | D7 | API ↔ worker split | Separate services | Background tasks in API | Long-running jobs, independent scaling, safe deploys |
 | D8 | Language split | TS frontend, Python backend | Full-stack TS | Python is the AI-engineering lingua franca; shows service boundary design |
 | D9 | Getting facts from the user | **v1: intake questions only.** The Intake agent asks clarifying questions before the trial; the answers become `case_facts` in state, which all agents can read. The trial then runs without pausing | Mid-trial witness-stand questions via `interrupt()` (`examine` step kind: one node writes the question, the next node pauses) | Simpler first build; learn `interrupt()` once the basic graph works. Witness stand stays v2 (F10). Decided 2026-12-23 |
+| D10 | LLM provider | **Free, open-weight models through an OpenAI-compatible API** (hosted free tier such as Groq or OpenRouter, or local Ollama), chosen by config. The gateway is provider-agnostic, so Claude or another paid API can be added later without touching agents | Claude API (paid; prepaid credit needed) | User decision 2026-12-23: no paid API for now. Trade-offs: free tiers have daily request caps (a trial is ~25 calls), weaker long-form reasoning than frontier models, structured output support varies by model (validate with Pydantic + 1 retry). Sections 3, 5 and 9 assume Claude and are superseded where they conflict |
 
 ---
 

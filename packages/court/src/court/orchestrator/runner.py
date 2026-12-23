@@ -86,6 +86,11 @@ async def run_trial(
     not repeated. The turn that was running when it crashed runs again.
     The graph must have been built with a checkpointer for resuming to work.
     """
+    if graph.checkpointer is None:
+        raise ValueError(
+            "run_trial needs a graph built with a checkpointer, e.g. "
+            "build_graph(agents, checkpointer=InMemorySaver(serde=make_serde()))"
+        )
     config = trial_config(trial_id)
     snapshot = await graph.aget_state(config)
 
