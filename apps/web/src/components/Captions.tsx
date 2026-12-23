@@ -1,5 +1,15 @@
 import type { Beat } from "@/lib/trial/beats";
 
+/** Shown instead of a caption while a live trial prepares its next moment. */
+export function Waiting({ waitingFor }: { waitingFor: string }) {
+  return (
+    <div role="status" className="min-h-28 sm:min-h-24">
+      <p className="text-sm text-brass">One moment</p>
+      <p className="mt-1 text-lg leading-relaxed sm:text-xl">{waitingFor}</p>
+    </div>
+  );
+}
+
 /** Who is speaking and what they say. Words light up as they are spoken. */
 export function Captions({ beat, spokenWords }: { beat: Beat; spokenWords: number }) {
   const words = beat.text.split(" ");

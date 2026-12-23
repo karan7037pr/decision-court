@@ -14,6 +14,12 @@ export interface PlayerSnapshot {
   spokenWords: number;
   /** The gavel has fallen and the decision is on screen. */
   decided: boolean;
+  /** There is a later speech or scene to skip to. */
+  hasNext: boolean;
+  /** The verdict has arrived, so viewers can skip to it. */
+  hasVerdict: boolean;
+  /** Set when a live trial has not produced the next moment yet: what the court is doing meanwhile. */
+  waitingFor: string | null;
 }
 
 /**
@@ -40,6 +46,7 @@ export class TrialPlayer {
 
   push(...events: TrialEvent[]) {
     for (const event of events) this.beats.push(...this.builder.push(event));
+    this.publish();
   }
 
   /** How long the trial takes at normal speed, up to the gavel. */
@@ -81,8 +88,7 @@ export class TrialPlayer {
 
   /** Skip the rest of the current speech. */
   next() {
-    const { group } = this.beats[this.index];
-    const next = this.beats.findIndex((beat, i) => i > this.index && beat.group !== group);
+    const next = this.nextGroup();
     if (next !== -1) this.goTo(next);
   }
 
@@ -98,6 +104,11 @@ export class TrialPlayer {
     this.play();
   }
 
+  private nextGroup() {
+    const { group } = this.beats[this.index];
+    return this.beats.findIndex((beat, i) => i > this.index && beat.group !== group);
+  }
+
   private goTo(index: number) {
     this.index = index;
     this.time = 0;
@@ -106,12 +117,16 @@ export class TrialPlayer {
 
   private takeSnapshot(): PlayerSnapshot {
     const beat = this.beats[this.index];
+    const atEnd = this.index === this.beats.length - 1 && this.time >= beat.duration;
     return {
       beat,
       playing: this.playing,
       speed: this.speed,
       spokenWords: Math.min(countWords(beat.text), Math.floor(this.time / SECONDS_PER_WORD) + 1),
       decided: beat.kind === "gavel" && this.time >= DECISION_DELAY,
+      hasNext: this.nextGroup() !== -1,
+      hasVerdict: this.beats.at(-1)!.kind === "gavel",
+      waitingFor: atEnd ? this.builder.waitingFor : null,
     };
   }
 
