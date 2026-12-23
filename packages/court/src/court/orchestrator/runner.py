@@ -14,6 +14,8 @@ Events are the contract with the frontend. Each is a small JSON-safe dict:
     {"type": "verdict",     "verdict": {...}, "votes": [...], "deliberation": [...]}
     {"type": "error",       "message": ...}
 
+Fact numbers such as "(fact 2)" are removed from all spoken text (see citations.py).
+
 The jury room (deliberation, votes) stays private during the trial and is
 revealed only with the verdict.
 
@@ -26,9 +28,10 @@ from typing import Any
 
 from langgraph.graph.state import CompiledStateGraph
 
+from court.orchestrator.citations import without_citations
 from court.orchestrator.graph import RECURSION_LIMIT
 from court.orchestrator.phases import Phase
-from court.orchestrator.state import TrialState, new_trial_state
+from court.orchestrator.state import TranscriptEntry, TrialState, new_trial_state
 
 Event = dict[str, Any]
 Emit = Callable[[Event], Awaitable[None]]
@@ -37,6 +40,11 @@ Emit = Callable[[Event], Awaitable[None]]
 def trial_config(trial_id: str) -> dict:
     """LangGraph config for one trial. thread_id keeps trials apart in the checkpointer."""
     return {"configurable": {"thread_id": trial_id}, "recursion_limit": RECURSION_LIMIT}
+
+
+def _spoken(entry: TranscriptEntry) -> dict:
+    """One speech as viewers see it."""
+    return {**entry, "phase": str(entry["phase"]), "text": without_citations(entry["text"])}
 
 
 def to_events(update: dict, current_phase: str | None) -> list[Event]:
@@ -57,7 +65,7 @@ def to_events(update: dict, current_phase: str | None) -> list[Event]:
         events.append({"type": "jury", "jurors": [dict(j) for j in update["jurors"]]})
 
     for entry in update.get("transcript", []):
-        events.append({"type": "turn", **entry, "phase": str(entry["phase"])})
+        events.append({"type": "turn", **_spoken(entry)})
 
     if "leanings" in update:
         events.append({
@@ -75,9 +83,9 @@ def verdict_event(state: TrialState) -> Event:
     """The final reveal: verdict plus the now-public jury room."""
     return {
         "type": "verdict",
-        "verdict": dict(state["verdict"]),
-        "votes": [dict(v) for v in state["votes"]],
-        "deliberation": [{**e, "phase": str(e["phase"])} for e in state["deliberation"]],
+        "verdict": {key: without_citations(text) for key, text in state["verdict"].items()},
+        "votes": [{**v, "reason": without_citations(v["reason"])} for v in state["votes"]],
+        "deliberation": [_spoken(e) for e in state["deliberation"]],
     }
 
 

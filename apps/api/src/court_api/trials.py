@@ -13,6 +13,7 @@ from collections.abc import AsyncIterator
 from langgraph.checkpoint.memory import InMemorySaver
 
 from court.agents.base import CourtAgents
+from court.agents.gateway import OutOfRequests
 from court.orchestrator.graph import build_graph, make_serde
 from court.orchestrator.runner import Event, run_trial
 
@@ -26,6 +27,11 @@ HEARTBEAT_SECONDS = 15  # stops proxies from closing a quiet connection
 FAILED = {
     "type": "error",
     "message": "The court had to stop this trial. The AI service may be busy; please try again in a few minutes.",
+}
+
+OUT_OF_REQUESTS = {
+    "type": "error",
+    "message": "The court has used up its free AI allowance for today, so this trial could not finish. Please try again tomorrow.",
 }
 
 
@@ -109,6 +115,10 @@ class TrialService:
             for attempt in range(1, ATTEMPTS + 1):
                 try:
                     await run_trial(self._graph, trial.id, motion, answers, emit)
+                    return
+                except OutOfRequests:
+                    log.warning("Trial %s stopped: no AI requests left today", trial.id)
+                    await trial.add(OUT_OF_REQUESTS)
                     return
                 except Exception:
                     log.exception("Trial %s failed (attempt %d of %d)", trial.id, attempt, ATTEMPTS)

@@ -23,8 +23,10 @@ COURT = (
 )
 
 GROUNDING = (
-    "Ground your points in the case facts and cite them by number, like "
-    "'(fact 2)'. When you use general knowledge instead, say so plainly "
+    "Ground your points in the case facts and cite them by number in brackets, "
+    "like '(fact 2)' or '(facts 1, 3)'. The brackets are removed before anyone "
+    "hears you, so the sentence must read well without them: never write "
+    "'as fact 2 shows'. When you use general knowledge instead, say so plainly "
     "('generally', 'often') and never invent precise statistics, studies "
     "or quotes."
 )
@@ -117,6 +119,7 @@ loudest. Your leaning is a score from 0 (strongly against the motion)
 to 100 (strongly for it); 50 means undecided. Move it only as far as
 the arguments genuinely moved you, and give a one-sentence reason.
 In the jury room, speak in under 80 words, plainly, to the other jurors.
+Refer to facts in your own words, never by number.
 
 {DATA_RULE}""",
 }
