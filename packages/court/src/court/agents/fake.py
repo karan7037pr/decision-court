@@ -6,6 +6,7 @@ The data is shaped to exercise the full pipeline:
 - votes split 2-1 (so the verdict has a minority opinion)
 """
 
+from court.agents.schemas import IntakeQuestion
 from court.orchestrator.state import Decision, Juror, Speaker, TrialState, Verdict, Vote
 
 JURORS: list[Juror] = [
@@ -25,6 +26,14 @@ LEANING_PATH: dict[str, list[int]] = {
 
 class FakeAgents:
     """Matches the CourtAgents protocol. No inheritance needed (see base.py)."""
+
+    # ---- Before the case is filed ----
+
+    async def intake_questions(self, motion: str) -> list[IntakeQuestion]:
+        return [
+            IntakeQuestion(question=f"Fake question {i} about: {motion}", example=f"Fake example {i}")
+            for i in range(1, 5)
+        ]
 
     # ---- Before the trial ----
 

@@ -1,5 +1,6 @@
 """The HTTP API.
 
+    POST /v1/questions           get questions that fit a decision
     POST /v1/cases               file a decision; the trial starts at once
     GET  /v1/cases/{id}/events   watch it live (Server-Sent Events)
     GET  /healthz                is the server up?
@@ -12,6 +13,7 @@ Settings (environment variables):
 
 import asyncio
 import json
+import logging
 import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -26,10 +28,23 @@ from court.agents.base import CourtAgents
 from court.agents.fake import FakeAgents
 from court.agents.gateway import LLMGateway
 from court.agents.llm import LLMAgents
+from court.agents.schemas import IntakeQuestion
 from court_api.trials import CourtBusy, Trial, TrialService
 
+log = logging.getLogger("court_api")
+
+QUESTIONS_TIMEOUT = 15  # seconds; after this the page uses its own general questions
+
 Motion = Annotated[str, StringConstraints(strip_whitespace=True, min_length=10, max_length=200)]
-Answer = Annotated[str, StringConstraints(strip_whitespace=True, max_length=400)]
+Answer = Annotated[str, StringConstraints(strip_whitespace=True, max_length=600)]  # may include its question
+
+
+class Draft(BaseModel):
+    motion: Motion
+
+
+class Questions(BaseModel):
+    questions: list[IntakeQuestion]
 
 
 class NewCase(BaseModel):
@@ -60,7 +75,8 @@ def choose_agents() -> CourtAgents:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    app.state.trials = TrialService(choose_agents(), int(os.getenv("MAX_RUNNING_TRIALS", "1")))
+    app.state.agents = choose_agents()
+    app.state.trials = TrialService(app.state.agents, int(os.getenv("MAX_RUNNING_TRIALS", "1")))
     yield
     await app.state.trials.close()
 
@@ -77,6 +93,17 @@ app.add_middleware(
 @app.get("/healthz")
 async def healthz() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.post("/v1/questions")
+async def suggest_questions(draft: Draft, request: Request) -> Questions:
+    agents: CourtAgents = request.app.state.agents
+    try:
+        async with asyncio.timeout(QUESTIONS_TIMEOUT):
+            return Questions(questions=await agents.intake_questions(draft.motion))
+    except Exception:
+        log.exception("Could not write intake questions")
+        raise HTTPException(503, "The clerk could not prepare questions.") from None
 
 
 @app.post("/v1/cases", status_code=201)

@@ -15,10 +15,19 @@ from typing import cast
 from court.agents.context import context_for
 from court.agents.gateway import LLMError, LLMGateway
 from court.agents.prompts import task
-from court.agents.schemas import CaseFactsOut, JudgmentOut, JuryPanelOut, LeaningOut, VoteOut
+from court.agents.schemas import (
+    CaseFactsOut,
+    IntakeQuestion,
+    IntakeQuestionsOut,
+    JudgmentOut,
+    JuryPanelOut,
+    LeaningOut,
+    VoteOut,
+)
 from court.orchestrator.state import Decision, Juror, Speaker, TrialState, Verdict, Vote
 
 JURY_SIZE = 3
+QUESTION_COUNT = 4
 
 
 def _ask(context: str, instruction: str) -> str:
@@ -28,6 +37,23 @@ def _ask(context: str, instruction: str) -> str:
 class LLMAgents:
     def __init__(self, gateway: LLMGateway) -> None:
         self.llm = gateway
+
+    # ---- Before the case is filed ----
+
+    async def intake_questions(self, motion: str) -> list[IntakeQuestion]:
+        view = cast(TrialState, {"motion": motion})
+        out = await self.llm.json(
+            "interviewer",
+            _ask(
+                context_for("interviewer", view),
+                f"Write exactly {QUESTION_COUNT} questions, the most important first.",
+            ),
+            IntakeQuestionsOut,
+        )
+        questions = [q for q in out.questions if q.question.strip()][:QUESTION_COUNT]
+        if not questions:
+            raise LLMError("interviewer returned no questions")
+        return questions
 
     # ---- Before the trial ----
 
