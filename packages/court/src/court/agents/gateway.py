@@ -1,0 +1,166 @@
+"""B4: the LLM gateway, the ONLY module that talks to an LLM provider.
+
+Works with any OpenAI-compatible API (Groq, OpenRouter, Ollama, ...),
+chosen by config in .env:
+
+    LLM_BASE_URL=https://api.groq.com/openai/v1
+    LLM_API_KEY=...
+    LLM_MODEL_JUDGE=openai/gpt-oss-120b      # optional per-role overrides
+    LLM_EFFORT_JUROR=low                     # optional; "none" to omit
+
+Responsibilities:
+- pick the model, reasoning effort and token limit for each role
+- strict JSON output, validated with Pydantic, one retry with the error
+- retry empty replies; rate limits (429) and 5xx are retried by the SDK
+- cap how many calls run at once (free tiers limit requests per minute)
+- count tokens per role, so we can see what a trial costs
+"""
+
+import asyncio
+import os
+from collections import defaultdict
+from dataclasses import dataclass, field
+from typing import TypeVar
+
+from dotenv import find_dotenv, load_dotenv
+from openai import AsyncOpenAI
+from pydantic import BaseModel, ValidationError
+
+from court.agents.context import Role
+from court.agents.prompts import SYSTEM_PROMPTS
+from court.agents.schemas import json_schema_for
+
+T = TypeVar("T", bound=BaseModel)
+
+BIG = "openai/gpt-oss-120b"    # reasoning: judge and lawyers
+SMALL = "openai/gpt-oss-20b"   # fast: jurors and utility agents
+
+
+@dataclass(frozen=True)
+class RoleConfig:
+    model: str
+    effort: str | None   # "low" / "medium" / "high", or None to not send it
+    max_tokens: int      # includes hidden reasoning tokens, so be generous
+
+
+DEFAULT_ROLES: dict[str, RoleConfig] = {
+    "intake":        RoleConfig(SMALL, "low", 1500),
+    "jury_selector": RoleConfig(SMALL, "low", 2000),
+    "judge":         RoleConfig(BIG, "medium", 3000),
+    "prosecutor":    RoleConfig(BIG, "medium", 3000),
+    "defense":       RoleConfig(BIG, "medium", 3000),
+    "juror":         RoleConfig(SMALL, "low", 1500),
+}
+
+
+class LLMError(RuntimeError):
+    """The model failed to give a usable answer after retries."""
+
+
+@dataclass
+class Usage:
+    calls: int = 0
+    input_tokens: int = 0
+    output_tokens: int = 0
+
+
+@dataclass
+class LLMGateway:
+    client: AsyncOpenAI
+    roles: dict[str, RoleConfig]
+    max_concurrent: int = 3
+    usage: dict[str, Usage] = field(default_factory=lambda: defaultdict(Usage))
+
+    def __post_init__(self) -> None:
+        self._limit = asyncio.Semaphore(self.max_concurrent)
+
+    # ---------- Setup ----------
+
+    @classmethod
+    def from_env(cls) -> "LLMGateway":
+        load_dotenv(find_dotenv(usecwd=True))
+        api_key = os.getenv("LLM_API_KEY", "")
+        if not api_key or api_key.startswith("paste-"):
+            raise LLMError("LLM_API_KEY is not set (see .env.example)")
+        client = AsyncOpenAI(
+            base_url=os.getenv("LLM_BASE_URL", "https://api.groq.com/openai/v1"),
+            api_key=api_key,
+            timeout=60,
+            max_retries=5,  # SDK backs off on 429 / 5xx, honouring retry-after
+        )
+        roles = {}
+        for role, default in DEFAULT_ROLES.items():
+            key = role.upper()
+            effort = os.getenv(f"LLM_EFFORT_{key}", default.effort or "none")
+            roles[role] = RoleConfig(
+                model=os.getenv(f"LLM_MODEL_{key}", default.model),
+                effort=None if effort == "none" else effort,
+                max_tokens=int(os.getenv(f"LLM_MAX_TOKENS_{key}", default.max_tokens)),
+            )
+        return cls(client=client, roles=roles)
+
+    # ---------- Public API ----------
+
+    async def text(self, role: Role, user: str) -> str:
+        """A plain-text reply: speeches and jury-room talk."""
+        messages = self._messages(role, user)
+        for _ in range(2):
+            content = await self._call(role, messages)
+            if content.strip():
+                return content.strip()
+        raise LLMError(f"{role}: empty reply twice")
+
+    async def json(self, role: Role, user: str, schema: type[T]) -> T:
+        """A reply that must match `schema`. One retry, showing the model its error."""
+        messages = self._messages(role, user)
+        error = ""
+        for _ in range(2):
+            content = await self._call(role, messages, json_schema_for(schema))
+            try:
+                return schema.model_validate_json(content)
+            except ValidationError as e:
+                error = str(e)
+                messages = messages + [
+                    {"role": "assistant", "content": content},
+                    {"role": "user", "content": f"That reply was not valid: {error}\n"
+                                                "Reply again with valid JSON only."},
+                ]
+        raise LLMError(f"{role}: invalid JSON twice. Last error: {error[:300]}")
+
+    def total(self) -> Usage:
+        t = Usage()
+        for u in self.usage.values():
+            t.calls += u.calls
+            t.input_tokens += u.input_tokens
+            t.output_tokens += u.output_tokens
+        return t
+
+    # ---------- Internals ----------
+
+    def _messages(self, role: Role, user: str) -> list[dict]:
+        return [
+            {"role": "system", "content": SYSTEM_PROMPTS[role]},
+            {"role": "user", "content": user},
+        ]
+
+    async def _call(self, role: Role, messages: list[dict], response_format: dict | None = None) -> str:
+        cfg = self.roles[role]
+        kwargs: dict = {"model": cfg.model, "messages": messages, "max_tokens": cfg.max_tokens}
+        if cfg.effort:
+            kwargs["reasoning_effort"] = cfg.effort
+        if response_format:
+            kwargs["response_format"] = response_format
+
+        async with self._limit:
+            resp = await self.client.chat.completions.create(**kwargs)
+
+        u = self.usage[role]
+        u.calls += 1
+        if resp.usage:
+            u.input_tokens += resp.usage.prompt_tokens
+            u.output_tokens += resp.usage.completion_tokens
+
+        msg = resp.choices[0].message
+        if getattr(msg, "refusal", None):
+            raise LLMError(f"{role}: the model refused: {msg.refusal}")
+        return msg.content or ""
