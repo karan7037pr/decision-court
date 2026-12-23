@@ -11,29 +11,42 @@ chosen by config in .env:
 Responsibilities:
 - pick the model, reasoning effort and token limit for each role
 - strict JSON output, validated with Pydantic, one retry with the error
-- retry empty replies; rate limits (429) and 5xx are retried by the SDK
+- retry empty replies, short rate limits (429) and server errors
+- when a model's daily limit is used up, carry on with a backup model
 - cap how many calls run at once (free tiers limit requests per minute)
 - count tokens per role, so we can see what a trial costs
 """
 
 import asyncio
+import logging
 import os
+import time
 from collections import defaultdict
 from dataclasses import dataclass, field
 from typing import TypeVar
 
 from dotenv import find_dotenv, load_dotenv
-from openai import AsyncOpenAI
+from openai import APIConnectionError, AsyncOpenAI, InternalServerError, RateLimitError
+from openai.types.chat import ChatCompletion
 from pydantic import BaseModel, ValidationError
 
 from court.agents.context import Role
 from court.agents.prompts import SYSTEM_PROMPTS
 from court.agents.schemas import json_schema_for
 
+log = logging.getLogger(__name__)
+
 T = TypeVar("T", bound=BaseModel)
 
 BIG = "openai/gpt-oss-120b"    # reasoning: judge and lawyers
 SMALL = "openai/gpt-oss-20b"   # fast: jurors and utility agents
+
+# Tried in this order when a role's own model has used up its daily limit.
+# Free tiers count per model, so each backup adds a full extra allowance.
+BACKUP_MODELS = ["qwen/qwen3.8-27b", BIG, SMALL]
+
+ATTEMPTS = 6            # per call, for errors that go away by themselves
+LONGEST_WAIT = 60       # seconds; a rate limit longer than this is a daily limit
 
 
 @dataclass(frozen=True)
@@ -58,6 +71,10 @@ class LLMError(RuntimeError):
     """The model failed to give a usable answer after retries."""
 
 
+class OutOfRequests(LLMError):
+    """Every model has used up its daily limit. Trying again soon will not help."""
+
+
 @dataclass
 class Usage:
     calls: int = 0
@@ -69,11 +86,13 @@ class Usage:
 class LLMGateway:
     client: AsyncOpenAI
     roles: dict[str, RoleConfig]
+    backups: list[str] = field(default_factory=lambda: list(BACKUP_MODELS))
     max_concurrent: int = 3
     usage: dict[str, Usage] = field(default_factory=lambda: defaultdict(Usage))
 
     def __post_init__(self) -> None:
         self._limit = asyncio.Semaphore(self.max_concurrent)
+        self._resting: dict[str, float] = {}  # model -> when it may be used again
 
     # ---------- Setup ----------
 
@@ -87,7 +106,7 @@ class LLMGateway:
             base_url=os.getenv("LLM_BASE_URL", "https://api.groq.com/openai/v1"),
             api_key=api_key,
             timeout=60,
-            max_retries=5,  # SDK backs off on 429 / 5xx, honouring retry-after
+            max_retries=0,  # we retry in _create, because daily limits need another model
         )
         roles = {}
         for role, default in DEFAULT_ROLES.items():
@@ -98,7 +117,10 @@ class LLMGateway:
                 effort=None if effort == "none" else effort,
                 max_tokens=int(os.getenv(f"LLM_MAX_TOKENS_{key}", default.max_tokens)),
             )
-        return cls(client=client, roles=roles)
+        backups = os.getenv("LLM_BACKUP_MODELS")
+        if backups is None:
+            return cls(client=client, roles=roles)
+        return cls(client=client, roles=roles, backups=[m.strip() for m in backups.split(",") if m.strip()])
 
     # ---------- Public API ----------
 
@@ -146,14 +168,13 @@ class LLMGateway:
 
     async def _call(self, role: Role, messages: list[dict], response_format: dict | None = None) -> str:
         cfg = self.roles[role]
-        kwargs: dict = {"model": cfg.model, "messages": messages, "max_tokens": cfg.max_tokens}
+        kwargs: dict = {"messages": messages, "max_tokens": cfg.max_tokens}
         if cfg.effort:
             kwargs["reasoning_effort"] = cfg.effort
         if response_format:
             kwargs["response_format"] = response_format
 
-        async with self._limit:
-            resp = await self.client.chat.completions.create(**kwargs)
+        resp = await self._create(cfg.model, kwargs)
 
         u = self.usage[role]
         u.calls += 1
@@ -165,3 +186,40 @@ class LLMGateway:
         if getattr(msg, "refusal", None):
             raise LLMError(f"{role}: the model refused: {msg.refusal}")
         return msg.content or ""
+
+    async def _create(self, preferred: str, kwargs: dict) -> ChatCompletion:
+        """One completion. Waits out short limits; switches model on daily ones."""
+        failures = 0
+        while True:
+            model = self._available_model(preferred)
+            try:
+                async with self._limit:
+                    return await self.client.chat.completions.create(model=model, **kwargs)
+            except RateLimitError as e:
+                wait = _retry_after(e)
+                if wait > LONGEST_WAIT:
+                    self._resting[model] = time.monotonic() + wait
+                    log.warning("%s has used up its daily limit, resting it for %d s", model, wait)
+                    continue
+                error: Exception = e
+            except (APIConnectionError, InternalServerError) as e:
+                wait, error = 2**failures, e
+            failures += 1
+            if failures == ATTEMPTS:
+                raise error
+            await asyncio.sleep(wait)
+
+    def _available_model(self, preferred: str) -> str:
+        now = time.monotonic()
+        for model in [preferred, *self.backups]:
+            if self._resting.get(model, 0) <= now:
+                return model
+        raise OutOfRequests("every model has used up its daily limit")
+
+
+def _retry_after(error: RateLimitError) -> float:
+    """Seconds the provider asks us to wait."""
+    try:
+        return max(1.0, float(error.response.headers.get("retry-after", 5)))
+    except ValueError:
+        return 5.0
