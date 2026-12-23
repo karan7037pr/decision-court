@@ -1,0 +1,45 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-walnut: #24120a;
+  --color-mahogany: #3a2010;
+  --color-rail: #6b4226;
+  --color-linen: #f8efdf;
+  --color-parchment: #d8c4a6;
+  --color-brass: #e6b95f;
+  --color-against: #e07a61;
+  --color-for: #63b99d;
+  --font-serif: var(--font-caslon), Georgia, serif;
+  --font-sans: var(--font-franklin), system-ui, sans-serif;
+}
+
+body {
+  background: var(--color-walnut);
+  color: var(--color-linen);
+  font-family: var(--font-sans);
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-brass);
+  outline-offset: 3px;
+}
+
+/* The decision lands like the gavel: big, then settles. */
+@layer components {
+  .slam {
+    animation: slam 0.32s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+  }
+}
+
+@keyframes slam {
+  from {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slam {
+    animation: none;
+  }
+}
