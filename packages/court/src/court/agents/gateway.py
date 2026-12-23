@@ -44,6 +44,7 @@ class RoleConfig:
 
 
 DEFAULT_ROLES: dict[str, RoleConfig] = {
+    "interviewer":   RoleConfig(SMALL, "low", 1500),
     "intake":        RoleConfig(SMALL, "low", 1500),
     "jury_selector": RoleConfig(SMALL, "low", 2000),
     "judge":         RoleConfig(BIG, "medium", 3000),

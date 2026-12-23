@@ -22,6 +22,16 @@ class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class IntakeQuestion(_Strict):
+    question: str
+    example: str   # a short sample answer, shown as a hint in the empty field
+
+
+class IntakeQuestionsOut(_Strict):
+    """Before filing: what the court needs to know about THIS decision."""
+    questions: list[IntakeQuestion]
+
+
 class CaseFactsOut(_Strict):
     """Intake: the user's answers rewritten as short, neutral facts."""
     facts: list[str]

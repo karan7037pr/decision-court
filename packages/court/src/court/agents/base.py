@@ -9,10 +9,17 @@ All methods are async because real agents make network calls.
 
 from typing import Protocol
 
+from court.agents.schemas import IntakeQuestion
 from court.orchestrator.state import Decision, Juror, Speaker, TrialState, Verdict, Vote
 
 
 class CourtAgents(Protocol):
+    # ---- Before the case is filed (called by the API, not the graph) ----
+
+    async def intake_questions(self, motion: str) -> list[IntakeQuestion]:
+        """What to ask the person, so both lawyers have real facts about THIS decision."""
+        ...
+
     # ---- Before the trial (fixed nodes) ----
 
     async def intake(self, motion: str, answers: list[str]) -> list[str]:

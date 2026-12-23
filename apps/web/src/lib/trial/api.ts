@@ -4,6 +4,35 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
 export const eventsUrl = (id: string) => `${API_URL}/v1/cases/${encodeURIComponent(id)}/events`;
 
+export interface Question {
+  question: string;
+  /** A sample answer, shown as a hint in the empty field. */
+  example: string;
+}
+
+/** Used when the clerk cannot write questions for this decision. */
+const GENERAL_QUESTIONS: Question[] = [
+  { question: "What is your situation?", example: "Money, job, family, deadlines" },
+  { question: "Why do you want to do it?", example: "" },
+  { question: "What worries you about it?", example: "" },
+  { question: "What happens if it goes wrong?", example: "" },
+];
+
+/** Questions that fit this decision. Never fails: a slow or broken service must not block the form. */
+export async function questionsFor(motion: string): Promise<Question[]> {
+  try {
+    const response = await fetch(`${API_URL}/v1/questions`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ motion }),
+      signal: AbortSignal.timeout(16_000),
+    });
+    return response.ok ? (await response.json()).questions : GENERAL_QUESTIONS;
+  } catch {
+    return GENERAL_QUESTIONS;
+  }
+}
+
 /** Files a decision and returns the new trial's id. Errors have a message that can be shown to visitors. */
 export async function fileCase(motion: string, answers: string[]): Promise<string> {
   let response: Response;

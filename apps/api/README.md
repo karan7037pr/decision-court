@@ -1,6 +1,6 @@
 # API
 
-Takes a decision, runs its trial in the background, and streams every event to the browser.
+Writes questions that fit a decision, takes the answers, runs its trial in the background, and streams every event to the browser.
 
 ```bash
 # Real AI agents, using the key in packages/court/.env
