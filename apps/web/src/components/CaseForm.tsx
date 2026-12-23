@@ -105,7 +105,7 @@ function QuestionStep({ motion, questions, shown, onBack }: {
     setBusy(true);
     setProblem(null);
     try {
-      router.push(`/trial/${await fileCase(motion, answers)}`);
+      router.push(`/trial/${await fileCase(String(form.get("full-name")).trim(), motion, answers)}`);
     } catch (error) {
       setProblem((error as Error).message);
     }
@@ -134,6 +134,24 @@ function QuestionStep({ motion, questions, shown, onBack }: {
           />
         </label>
       ))}
+
+      <label className="block border-t border-rail/40 pt-7">
+        <span className="font-semibold">Your full name</span>
+        <span className="mt-1 block text-sm text-pretty text-rail">
+          The owner of this site can see your name, your decision and the verdict, but not your answers. Your name is not
+          sent to the AI.
+        </span>
+        <input
+          name="full-name"
+          required
+          minLength={2}
+          maxLength={80}
+          pattern=".*\S.*\S.*"
+          title="Your full name"
+          autoComplete="name"
+          className={fieldStyle}
+        />
+      </label>
 
       <p className="text-sm text-pretty text-rail">The verdict is written by AI and is not professional advice.</p>
       {problem && <p role="alert" className="rounded-md bg-walnut px-4 py-3 text-linen">{problem}</p>}

@@ -16,6 +16,7 @@ from court.agents.base import CourtAgents
 from court.agents.gateway import OutOfRequests
 from court.orchestrator.graph import build_graph, make_serde
 from court.orchestrator.runner import Event, run_trial
+from court_api.case_log import CaseLog
 
 log = logging.getLogger("court_api")
 
@@ -78,22 +79,27 @@ class Trial:
 
 
 class TrialService:
-    def __init__(self, agents: CourtAgents, max_running: int) -> None:
+    def __init__(self, agents: CourtAgents, max_running: int, case_log: CaseLog) -> None:
         self._checkpoints = InMemorySaver(serde=make_serde())
         self._graph = build_graph(agents, checkpointer=self._checkpoints)
         self._max_running = max_running
+        self._case_log = case_log
         self._trials: dict[str, Trial] = {}
         self._tasks: set[asyncio.Task] = set()
 
     def get(self, trial_id: str) -> Trial | None:
         return self._trials.get(trial_id)
 
-    def start(self, motion: str, answers: list[str]) -> Trial:
-        """Start a trial in the background and return at once."""
+    def start(self, motion: str, answers: list[str], name: str) -> Trial:
+        """Start a trial in the background and return at once.
+
+        `name` is only for the case log; the agents never see it.
+        """
         if len(self._tasks) >= self._max_running:
             raise CourtBusy
         self._forget_old()
         trial = Trial(uuid.uuid4().hex, motion)
+        self._case_log.filed(trial.id, name, motion)
         self._trials[trial.id] = trial
         task = asyncio.create_task(self._run(trial, motion, answers))
         self._tasks.add(task)  # keep a reference, or Python may drop the task halfway
@@ -126,8 +132,16 @@ class TrialService:
                         await asyncio.sleep(RETRY_SECONDS * attempt)
             await trial.add(FAILED)
         finally:
+            self._log_outcome(trial)
             await trial.finish()
             await self._checkpoints.adelete_thread(trial.id)
+
+    def _log_outcome(self, trial: Trial) -> None:
+        last = trial.events[-1]
+        if last["type"] == "verdict":
+            self._case_log.finished(trial.id, last["verdict"]["ruling"], last["verdict"]["decision"])
+        else:
+            self._case_log.stopped(trial.id)
 
     def _forget_old(self) -> None:
         finished = [t.id for t in self._trials.values() if t.finished]

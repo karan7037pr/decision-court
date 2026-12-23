@@ -34,13 +34,13 @@ export async function questionsFor(motion: string): Promise<Question[]> {
 }
 
 /** Files a decision and returns the new trial's id. Errors have a message that can be shown to visitors. */
-export async function fileCase(motion: string, answers: string[]): Promise<string> {
+export async function fileCase(name: string, motion: string, answers: string[]): Promise<string> {
   let response: Response;
   try {
     response = await fetch(`${API_URL}/v1/cases`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ motion, answers }),
+      body: JSON.stringify({ name, motion, answers }),
     });
   } catch {
     throw new Error("The court can’t be reached right now. Please try again in a moment.");
