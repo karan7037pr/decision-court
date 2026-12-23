@@ -7,7 +7,7 @@ Next.js app that shows a trial as a 3D courtroom.
 | `/` | Welcome screen, with a recorded trial (`src/data/quit-job.json`) |
 | `/new` | The form for filing a decision |
 | `/trial/[id]` | Watch a trial live, while the AI agents are running it |
-| `/admin` | The owner's list of who filed a case. Needs the password from `apps/api/.env` |
+| `/admin` | The owner's list of names, questions and verdicts. Needs the password from `apps/api/.env` |
 
 ```bash
 npm install

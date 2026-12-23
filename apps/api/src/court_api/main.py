@@ -3,13 +3,13 @@
     POST /v1/questions           get questions that fit a decision
     POST /v1/cases               file a decision; the trial starts at once
     GET  /v1/cases/{id}/events   watch it live (Server-Sent Events)
-    GET  /v1/admin/cases         who filed what, for the site owner (needs the password)
+    GET  /v1/admin/verdicts      name, question and verdict of past trials, for the site owner (needs the password)
     GET  /healthz                is the server up?
 
 Settings (environment variables):
     COURT_AGENTS        "real" (default, uses your LLM key) or "fake" (instant and free)
     MAX_RUNNING_TRIALS  how many trials may run at once (default 1; free LLM plans are small)
-    CASES_DB            file that keeps the list of cases (default data/cases.db)
+    VERDICTS_DB         file that keeps names, questions and verdicts (default data/verdicts.db)
     ADMIN_PASSWORD      opens the owner's page; without it, that page is switched off
     WEB_ORIGINS         comma-separated sites allowed to call the API
 """
@@ -33,8 +33,8 @@ from court.agents.fake import FakeAgents
 from court.agents.gateway import LLMGateway
 from court.agents.llm import LLMAgents
 from court.agents.schemas import IntakeQuestion
-from court_api.case_log import CaseLog, CaseRow
 from court_api.trials import CourtBusy, Trial, TrialService
+from court_api.verdict_log import LoggedVerdict, VerdictLog
 
 log = logging.getLogger("court_api")
 
@@ -59,8 +59,8 @@ class NewCase(BaseModel):
     answers: list[Answer] = Field(default=[], max_length=6)
 
 
-class CaseList(BaseModel):
-    cases: list[CaseRow]
+class Verdicts(BaseModel):
+    verdicts: list[LoggedVerdict]
 
 
 class CaseFiled(BaseModel):
@@ -87,12 +87,12 @@ def choose_agents() -> CourtAgents:
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.agents = choose_agents()
-    app.state.case_log = CaseLog(os.getenv("CASES_DB", "data/cases.db"))
+    app.state.verdict_log = VerdictLog(os.getenv("VERDICTS_DB", "data/verdicts.db"))
     app.state.trials = TrialService(
-        app.state.agents, int(os.getenv("MAX_RUNNING_TRIALS", "1")), app.state.case_log)
+        app.state.agents, int(os.getenv("MAX_RUNNING_TRIALS", "1")), app.state.verdict_log)
     yield
     await app.state.trials.close()
-    app.state.case_log.close()
+    app.state.verdict_log.close()
 
 
 app = FastAPI(title="Decision Court API", lifespan=lifespan)
@@ -138,9 +138,9 @@ def owner_only(authorization: Annotated[str, Header()] = "") -> None:
         raise HTTPException(401, "Wrong password.")
 
 
-@app.get("/v1/admin/cases", dependencies=[Depends(owner_only)])
-async def list_cases(request: Request) -> CaseList:
-    return CaseList(cases=request.app.state.case_log.newest())
+@app.get("/v1/admin/verdicts", dependencies=[Depends(owner_only)])
+async def list_verdicts(request: Request) -> Verdicts:
+    return Verdicts(verdicts=request.app.state.verdict_log.newest())
 
 
 @app.get("/v1/cases/{trial_id}/events")

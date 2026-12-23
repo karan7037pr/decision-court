@@ -43,7 +43,7 @@ export function useLiveTrial(id: string): { trial: LiveTrial | null; problem: Pr
       // CLOSED means the server refused, so the browser will not try again.
       setProblem(
         source.readyState === EventSource.CLOSED
-          ? { message: "The court no longer has this trial. Trials are not saved yet, so they end when the server restarts.", final: true }
+          ? { message: "This trial is no longer here. The court clears every trial once it is over.", final: true }
           : { message: "The connection to the court was lost. Trying again.", final: false },
       );
     };

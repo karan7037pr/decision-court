@@ -138,8 +138,8 @@ function QuestionStep({ motion, questions, shown, onBack }: {
       <label className="block border-t border-rail/40 pt-7">
         <span className="font-semibold">Your full name</span>
         <span className="mt-1 block text-sm text-pretty text-rail">
-          The owner of this site can see your name, your decision and the verdict, but not your answers. Your name is not
-          sent to the AI.
+          The owner of this site keeps your name, your decision and the verdict. This site clears everything else when the
+          trial ends. Your name is not sent to the AI.
         </span>
         <input
           name="full-name"
