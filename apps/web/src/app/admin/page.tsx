@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CaseList } from "@/components/CaseList";
+import { VerdictList } from "@/components/VerdictList";
 import { Logo } from "@/components/Logo";
 
-export const metadata: Metadata = { title: "Who filed a case | The courtRoom", robots: { index: false } };
+export const metadata: Metadata = { title: "Past verdicts | The courtRoom", robots: { index: false } };
 
 export default function Admin() {
   return (
@@ -12,8 +12,8 @@ export default function Admin() {
         <Logo />
       </Link>
       <div className="mx-auto mt-8 max-w-5xl">
-        <h1 className="font-serif text-4xl sm:text-5xl">Who filed a case</h1>
-        <CaseList />
+        <h1 className="font-serif text-4xl sm:text-5xl">Past verdicts</h1>
+        <VerdictList />
       </div>
     </main>
   );

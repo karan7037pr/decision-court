@@ -1,16 +1,13 @@
 "use client";
 
 import { type FormEvent, useState } from "react";
-import { type FiledCase, listCases } from "@/lib/admin";
+import { listVerdicts, type LoggedVerdict } from "@/lib/admin";
 import { Button } from "./Button";
 
-const OUTCOMES = { running: "Trial is running", stopped: "Trial stopped early" };
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
-
 /** The owner's list. The password stays in memory only, so a refresh asks for it again. */
-export function CaseList() {
+export function VerdictList() {
   const [password, setPassword] = useState("");
-  const [cases, setCases] = useState<FiledCase[] | null>(null);
+  const [verdicts, setVerdicts] = useState<LoggedVerdict[] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -19,7 +16,7 @@ export function CaseList() {
     setBusy(true);
     setProblem(null);
     try {
-      setCases(await listCases(password));
+      setVerdicts(await listVerdicts(password));
     } catch (error) {
       setProblem((error as Error).message);
     }
@@ -28,7 +25,7 @@ export function CaseList() {
 
   const alert = problem && <p role="alert" className="mt-4 text-against">{problem}</p>;
 
-  if (!cases) {
+  if (!verdicts) {
     return (
       <form onSubmit={load} className="mt-8 max-w-sm">
         <label className="block">
@@ -48,36 +45,27 @@ export function CaseList() {
     );
   }
 
-  const people = new Set(cases.map(({ name }) => name.toLowerCase())).size;
   return (
     <>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-parchment">
-          {people} {people === 1 ? "person" : "people"}, {cases.length} {cases.length === 1 ? "case" : "cases"}
-        </p>
+        <p className="text-parchment">{verdicts.length} {verdicts.length === 1 ? "trial" : "trials"}, newest first</p>
         <Button onClick={() => load()} disabled={busy}>{busy ? "Refreshing" : "Refresh"}</Button>
       </div>
       {alert}
-      {cases.length === 0 && <p className="mt-8">Nobody has filed a case yet.</p>}
+      {verdicts.length === 0 && <p className="mt-8">No trial has reached a verdict yet.</p>}
       <ul className="mt-6 divide-y divide-rail border-y border-rail">
-        {cases.map(({ id, filed_at, name, motion, status, ruling, decision }) => (
-          <li key={id} className="grid gap-x-8 gap-y-2 py-5 md:grid-cols-[14rem_1fr]">
+        {verdicts.map(({ name, question, ruling, verdict }, i) => (
+          // Counted from the oldest, so a row keeps its key when newer ones arrive.
+          <li key={verdicts.length - i} className="grid gap-x-8 gap-y-2 py-5 md:grid-cols-[14rem_1fr]">
+            <p className="font-semibold wrap-anywhere">{name}</p>
             <div>
-              <p className="font-semibold wrap-anywhere">{name}</p>
-              <p className="text-sm text-parchment">{dateFormat.format(new Date(filed_at))}</p>
-            </div>
-            <div>
-              <p className="text-lg wrap-anywhere">{motion}</p>
-              {status === "finished" ? (
-                <p className="mt-1">
-                  <span className={ruling === "for" ? "text-for" : "text-against"}>
-                    {ruling === "for" ? "Granted" : "Denied"}:
-                  </span>{" "}
-                  {decision}
-                </p>
-              ) : (
-                <p className="mt-1 text-parchment">{OUTCOMES[status]}</p>
-              )}
+              <p className="text-lg wrap-anywhere">{question}</p>
+              <p className="mt-1">
+                <span className={ruling === "for" ? "text-for" : "text-against"}>
+                  {ruling === "for" ? "Granted" : "Denied"}:
+                </span>{" "}
+                {verdict}
+              </p>
             </div>
           </li>
         ))}

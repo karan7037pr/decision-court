@@ -1,4 +1,4 @@
-"""Running trials, kept in memory.
+"""Running trials, kept in memory only and cleared when they end.
 
 This is the simple version: one process, no database. Trials are lost when the
 server restarts. In production, Redis Streams replaces `Trial.events` and a
@@ -16,13 +16,13 @@ from court.agents.base import CourtAgents
 from court.agents.gateway import OutOfRequests
 from court.orchestrator.graph import build_graph, make_serde
 from court.orchestrator.runner import Event, run_trial
-from court_api.case_log import CaseLog
+from court_api.verdict_log import LoggedVerdict, VerdictLog
 
 log = logging.getLogger("court_api")
 
 ATTEMPTS = 3            # a failed trial resumes from its last finished turn
 RETRY_SECONDS = 5
-KEEP_FINISHED = 50      # old trials are forgotten, so memory cannot grow forever
+CLEAR_AFTER = 60        # seconds after the end, so a viewer whose connection dropped still gets the verdict
 HEARTBEAT_SECONDS = 15  # stops proxies from closing a quiet connection
 
 FAILED = {
@@ -79,11 +79,11 @@ class Trial:
 
 
 class TrialService:
-    def __init__(self, agents: CourtAgents, max_running: int, case_log: CaseLog) -> None:
+    def __init__(self, agents: CourtAgents, max_running: int, verdict_log: VerdictLog) -> None:
         self._checkpoints = InMemorySaver(serde=make_serde())
         self._graph = build_graph(agents, checkpointer=self._checkpoints)
         self._max_running = max_running
-        self._case_log = case_log
+        self._verdict_log = verdict_log
         self._trials: dict[str, Trial] = {}
         self._tasks: set[asyncio.Task] = set()
 
@@ -93,15 +93,13 @@ class TrialService:
     def start(self, motion: str, answers: list[str], name: str) -> Trial:
         """Start a trial in the background and return at once.
 
-        `name` is only for the case log; the agents never see it.
+        `name` is only for the verdict log; the agents never see it.
         """
         if len(self._tasks) >= self._max_running:
             raise CourtBusy
-        self._forget_old()
         trial = Trial(uuid.uuid4().hex, motion)
-        self._case_log.filed(trial.id, name, motion)
         self._trials[trial.id] = trial
-        task = asyncio.create_task(self._run(trial, motion, answers))
+        task = asyncio.create_task(self._run(trial, motion, answers, name))
         self._tasks.add(task)  # keep a reference, or Python may drop the task halfway
         task.add_done_callback(self._tasks.discard)
         return trial
@@ -111,7 +109,7 @@ class TrialService:
             task.cancel()
         await asyncio.gather(*self._tasks, return_exceptions=True)
 
-    async def _run(self, trial: Trial, motion: str, answers: list[str]) -> None:
+    async def _run(self, trial: Trial, motion: str, answers: list[str], name: str) -> None:
         async def emit(event: Event) -> None:
             # The runner's error text is for us (it is logged below), not for visitors.
             if event["type"] != "error":
@@ -132,18 +130,14 @@ class TrialService:
                         await asyncio.sleep(RETRY_SECONDS * attempt)
             await trial.add(FAILED)
         finally:
-            self._log_outcome(trial)
+            last = trial.events[-1]
+            if last["type"] == "verdict":
+                self._verdict_log.add(LoggedVerdict(
+                    name=name,
+                    question=motion,
+                    ruling=last["verdict"]["ruling"],
+                    verdict=last["verdict"]["decision"],
+                ))
             await trial.finish()
             await self._checkpoints.adelete_thread(trial.id)
-
-    def _log_outcome(self, trial: Trial) -> None:
-        last = trial.events[-1]
-        if last["type"] == "verdict":
-            self._case_log.finished(trial.id, last["verdict"]["ruling"], last["verdict"]["decision"])
-        else:
-            self._case_log.stopped(trial.id)
-
-    def _forget_old(self) -> None:
-        finished = [t.id for t in self._trials.values() if t.finished]
-        for trial_id in finished[: max(0, len(finished) - KEEP_FINISHED)]:
-            del self._trials[trial_id]
+            asyncio.get_running_loop().call_later(CLEAR_AFTER, self._trials.pop, trial.id, None)
