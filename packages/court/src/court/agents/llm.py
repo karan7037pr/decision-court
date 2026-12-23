@@ -96,7 +96,9 @@ class LLMAgents:
                 context_for("judge", state),
                 f"The jury has ruled {ruling.upper()} the motion "
                 f"({n_for} for, {n_against} against). This ruling is final; do not change it. "
-                "Write the judgment. 'reasoning': why the winning side prevailed, citing the "
+                "Write the judgment. 'decision': the outcome as one plain sentence of at most "
+                "14 words, telling the person what to do, e.g. 'Do not quit your job to start "
+                "a startup.' It must agree with the ruling. 'reasoning': why the winning side prevailed, citing the "
                 "case facts and the decisive arguments, under 150 words, addressed to the "
                 "person who filed the motion. 'minority_opinion': the dissenting jurors' view "
                 "in one or two sentences, or 'None. The jury was unanimous.'",
@@ -105,6 +107,7 @@ class LLMAgents:
         )
         return Verdict(
             ruling=ruling,  # from code, never from the model
+            decision=out.decision.strip(),
             reasoning=out.reasoning.strip(),
             minority_opinion=out.minority_opinion.strip(),
         )

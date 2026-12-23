@@ -57,6 +57,7 @@ class Vote(TypedDict):
 
 class Verdict(TypedDict):
     ruling: str
+    decision: str      # the outcome as one plain sentence, shown on the gavel screen
     reasoning: str
     minority_opinion: str
 

@@ -54,6 +54,7 @@ class VoteOut(_Strict):
 
 class JudgmentOut(_Strict):
     """The judge explains a ruling that code already decided by counting votes."""
+    decision: str   # one plain sentence for the person, e.g. "Do not quit your job yet."
     reasoning: str
     minority_opinion: str
 

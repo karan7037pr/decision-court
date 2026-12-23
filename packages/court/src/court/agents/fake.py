@@ -66,6 +66,7 @@ class FakeAgents:
         minority = [v for v in votes if v["decision"] != ruling]
         return Verdict(
             ruling=ruling,
+            decision="Go ahead with it." if ruling == "for" else "Do not go ahead with it.",
             reasoning=f"The jury voted {len(majority)}-{len(minority)} {ruling} the motion.",
             minority_opinion=(
                 " ".join(f"{v['juror_id']}: {v['reason']}" for v in minority)
