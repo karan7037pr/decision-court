@@ -3,11 +3,14 @@
     POST /v1/questions           get questions that fit a decision
     POST /v1/cases               file a decision; the trial starts at once
     GET  /v1/cases/{id}/events   watch it live (Server-Sent Events)
+    GET  /v1/admin/cases         who filed what, for the site owner (needs the password)
     GET  /healthz                is the server up?
 
 Settings (environment variables):
     COURT_AGENTS        "real" (default, uses your LLM key) or "fake" (instant and free)
     MAX_RUNNING_TRIALS  how many trials may run at once (default 1; free LLM plans are small)
+    CASES_DB            file that keeps the list of cases (default data/cases.db)
+    ADMIN_PASSWORD      opens the owner's page; without it, that page is switched off
     WEB_ORIGINS         comma-separated sites allowed to call the API
 """
 
@@ -15,11 +18,12 @@ import asyncio
 import json
 import logging
 import os
+import secrets
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Annotated
 
-from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, StringConstraints
@@ -29,6 +33,7 @@ from court.agents.fake import FakeAgents
 from court.agents.gateway import LLMGateway
 from court.agents.llm import LLMAgents
 from court.agents.schemas import IntakeQuestion
+from court_api.case_log import CaseLog, CaseRow
 from court_api.trials import CourtBusy, Trial, TrialService
 
 log = logging.getLogger("court_api")
@@ -36,6 +41,7 @@ log = logging.getLogger("court_api")
 QUESTIONS_TIMEOUT = 15  # seconds; after this the page uses its own general questions
 
 Motion = Annotated[str, StringConstraints(strip_whitespace=True, min_length=10, max_length=200)]
+FullName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=80)]
 Answer = Annotated[str, StringConstraints(strip_whitespace=True, max_length=600)]  # may include its question
 
 
@@ -48,8 +54,13 @@ class Questions(BaseModel):
 
 
 class NewCase(BaseModel):
+    name: FullName
     motion: Motion
     answers: list[Answer] = Field(default=[], max_length=6)
+
+
+class CaseList(BaseModel):
+    cases: list[CaseRow]
 
 
 class CaseFiled(BaseModel):
@@ -76,9 +87,12 @@ def choose_agents() -> CourtAgents:
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.agents = choose_agents()
-    app.state.trials = TrialService(app.state.agents, int(os.getenv("MAX_RUNNING_TRIALS", "1")))
+    app.state.case_log = CaseLog(os.getenv("CASES_DB", "data/cases.db"))
+    app.state.trials = TrialService(
+        app.state.agents, int(os.getenv("MAX_RUNNING_TRIALS", "1")), app.state.case_log)
     yield
     await app.state.trials.close()
+    app.state.case_log.close()
 
 
 app = FastAPI(title="Decision Court API", lifespan=lifespan)
@@ -86,7 +100,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=os.getenv("WEB_ORIGINS", "http://localhost:3000").split(","),
     allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type", "Last-Event-ID"],
+    allow_headers=["Content-Type", "Last-Event-ID", "Authorization"],
 )
 
 
@@ -109,10 +123,24 @@ async def suggest_questions(draft: Draft, request: Request) -> Questions:
 @app.post("/v1/cases", status_code=201)
 async def file_case(case: NewCase, request: Request) -> CaseFiled:
     try:
-        trial = request.app.state.trials.start(case.motion, [a for a in case.answers if a])
+        trial = request.app.state.trials.start(case.motion, [a for a in case.answers if a], case.name)
     except CourtBusy:
         raise HTTPException(429, "The court is busy with another trial. Please try again in a few minutes.") from None
     return CaseFiled(id=trial.id)
+
+
+def owner_only(authorization: Annotated[str, Header()] = "") -> None:
+    password = os.getenv("ADMIN_PASSWORD", "")
+    if not password:
+        raise HTTPException(503, "The owner's page is switched off: ADMIN_PASSWORD is not set.")
+    # compare_digest takes the same time for every wrong guess, so timing gives nothing away
+    if not secrets.compare_digest(authorization.encode(), f"Bearer {password}".encode()):
+        raise HTTPException(401, "Wrong password.")
+
+
+@app.get("/v1/admin/cases", dependencies=[Depends(owner_only)])
+async def list_cases(request: Request) -> CaseList:
+    return CaseList(cases=request.app.state.case_log.newest())
 
 
 @app.get("/v1/cases/{trial_id}/events")

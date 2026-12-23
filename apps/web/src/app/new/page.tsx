@@ -15,7 +15,7 @@ export default function NewCase() {
         <h1 className="border-b border-rail/40 pb-5 font-serif text-4xl sm:text-5xl">File your decision</h1>
         <p className="mt-5 mb-8 text-pretty">
           Tell the court what you are deciding, and the clerk will ask a few questions about it. What you write is sent to
-          an AI service to run the trial, so leave out names and private details.
+          an AI service to run the trial, so leave out private details.
         </p>
         <CaseForm />
       </div>
