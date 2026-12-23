@@ -90,12 +90,18 @@ class TrialState(TypedDict):
 
 # ---------- Helpers ----------
 
-def new_trial_state(trial_id: str, motion: str) -> TrialState:
-    """A fresh trial, before intake has run."""
+def new_trial_state(
+    trial_id: str, motion: str, intake_answers: list[str] | None = None
+) -> TrialState:
+    """A fresh trial, before intake has run.
+
+    `intake_answers` are the user's raw answers; the intake node tidies them
+    into case facts.
+    """
     return TrialState(
         trial_id=trial_id,
         motion=motion,
-        case_facts=[],
+        case_facts=list(intake_answers or []),
         jurors=[],
         phase=Phase.FILED,
         transcript=[],
