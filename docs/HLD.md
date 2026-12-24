@@ -1,5 +1,8 @@
 # Decision Court — High-Level Design (HLD)
 
+> This is the original plan, and it goes further than what is built. Witnesses, sign-in, exhibits, Postgres, Redis and
+> evals, for example, are not in the app. The [main README](../README.md) describes what is.
+
 | | |
 |---|---|
 | **Status** | Draft v0.1 |
